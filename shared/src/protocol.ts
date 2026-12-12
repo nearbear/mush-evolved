@@ -28,6 +28,7 @@ import {
   type Action,
   type AnnounceSource,
   type ChannelId,
+  type MessageRef,
   type ChatLine,
   type ChatMark,
   type ItemId,
@@ -139,7 +140,7 @@ export type GameClientMessage =
   | { type: "createChannel"; name?: string; members?: PlayerId[] }
   // A thread under global chat, started from the global message whose `seq` is `from`, or on its own. A non-blank
   // `text` is its first message, posted in the same input under every chat rule (#589): both or neither.
-  | { type: "createThread"; name: string; from?: number; text?: string }
+  | { type: "createThread"; name: string; from?: MessageRef; text?: string }
   // Shares one of your planets in the Astrophysics feature: its sector slots and free text (sharedPlanets.ts).
   | { type: "sharePlanet"; planet: string; sectors: (PlanetTag | null)[]; text: string }
   // Shares the greenhouse plant status in the Botany feature: editable plant rows and optional free text (sharedPlants.ts).
@@ -418,7 +419,12 @@ function parseGameObject(msg: Record<string, unknown> | null): GameClientMessage
     if (msg.text !== undefined && (typeof msg.text !== "string" || msg.text.length > MAX_CHAT_LENGTH * 4)) return null;
     const text = typeof msg.text === "string" ? { text: msg.text } : {};
     if (msg.from === undefined) return { type: "createThread", name: msg.name, ...text };
-    return Number.isSafeInteger(msg.from) && (msg.from as number) >= 0 ? { type: "createThread", name: msg.name, from: msg.from as number, ...text } : null;
+    // Any channel id: which channels a thread may start from is the rules' (`threadSource`). A bare number is a global
+    // message's `seq`, from a client older than the source channels (`messageRefOf`).
+    const raw = typeof msg.from === "number" ? { channel: "global", seq: msg.from } : (msg.from as { channel?: unknown; seq?: unknown } | null);
+    const channel = channelId(raw?.channel);
+    if (!channel || !Number.isSafeInteger(raw?.seq) || (raw!.seq as number) < 0) return null;
+    return { type: "createThread", name: msg.name, from: { channel, seq: raw!.seq as number }, ...text };
   }
   if (msg?.type === "sharePlanet") {
     // Generous bound here, as for chat; moderation and the rules enforce the real limit.

@@ -8,7 +8,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ITRACKIE_ITEM, MEGAPHONE_ITEM, postAnnouncement } from "@mush2/shared";
+import { ANNOUNCEMENTS_CHANNEL, ITRACKIE_ITEM, MEGAPHONE_ITEM, neronAnnounce, postAnnouncement } from "@mush2/shared";
 
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
@@ -47,6 +47,34 @@ describe("Announcements tab (#581)", () => {
     expect(within(panel).getByText("All hands on deck")).toBeTruthy();
     expect(within(panel).queryByRole("textbox")).toBeNull();
     expect(within(panel).queryByRole("button", { name: /announce/i })).toBeNull();
+  });
+
+  it("starts a thread from an announcement, NERON's included, named from its line", async () => {
+    const user = userEvent.setup();
+    const start = giveTitle(sampleState(), "comms_officer");
+    neronAnnounce(start, "hunterWave");
+    const r = postAnnouncement(start, "p0", "All hands on deck", "itrackie");
+    if (!r.ok) throw new Error(r.error);
+    const view = sampleView(r.state);
+    const onCreateThread = vi.fn(() => new Promise<never>(() => {}));
+
+    render(<ITrackie view={view} roomLogRequest={0} onChat={vi.fn()} onCreateThread={onCreateThread} onToggle={() => {}} quiet />);
+    await user.click(screen.getByRole("tab", { name: "Announcements" }));
+    const panel = screen.getByRole("tabpanel", { name: "Announcements" });
+    const menus = () => [...panel.querySelectorAll<HTMLElement>("button.message-menu-button")];
+    // NERON's line and the player's announcement each have a menu.
+    expect(menus()).toHaveLength(view.chat.filter((m) => m.channel === ANNOUNCEMENTS_CHANNEL).length);
+    const neronMenu = () => menus()[0]!;
+    // Hovering swaps the plain stand-in for the real menu trigger (lazyPopup.ts).
+    await user.hover(neronMenu());
+    await user.click(neronMenu());
+    await user.click(await screen.findByRole("menuitem", { name: "Start a thread" }));
+
+    const name = screen.getByRole("textbox", { name: "Thread name" }) as HTMLInputElement;
+    expect(name.value).not.toBe("");
+    await user.click(screen.getByRole("button", { name: "Create thread" }));
+    const neronSeq = view.chat.find((m) => m.channel === ANNOUNCEMENTS_CHANNEL && m.system)!.seq;
+    expect(onCreateThread).toHaveBeenCalledWith(name.value, { channel: ANNOUNCEMENTS_CHANNEL, seq: neronSeq }, "");
   });
 
   it("sits second after Room log for the dead too (#605)", () => {

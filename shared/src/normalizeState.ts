@@ -103,7 +103,7 @@ import type {
  * override key. A step lands in a deploy of its own (docs/ops/deploy.md: roll back only to the same version). Something
  * that never reached a deploy (test or production) is in no stored snapshot, so changing or removing it needs no step.
  */
-export const STATE_VERSION = 125;
+export const STATE_VERSION = 126;
 
 /**
  * The oldest stored version this build reads: 114, the shape the normalizers were written against. A snapshot below it
@@ -384,7 +384,17 @@ const upgradeTo125: UpgradeStep = {
 };
 
 /** Every step, in order of `to`: `upgradeTo115`, `upgradeTo116`, ... */
-export const UPGRADE_STEPS: readonly UpgradeStep[] = [upgradeTo115, upgradeTo116, upgradeTo117, upgradeTo118, upgradeTo119, upgradeTo120, upgradeTo121, upgradeTo122, upgradeTo123, upgradeTo124, upgradeTo125];
+/** Before 126, a thread's `from` was a global message's bare `seq`; it is now a `MessageRef`, since threads can start in other channels. */
+const upgradeTo126: UpgradeStep = {
+  to: 126,
+  paths: ["game.threads[].from"],
+  run: (game) => {
+    if (!Array.isArray(game.threads)) return;
+    for (const th of game.threads as Array<Record<string, unknown>>) if (typeof th.from === "number") th.from = { channel: "global", seq: th.from };
+  },
+};
+
+export const UPGRADE_STEPS: readonly UpgradeStep[] = [upgradeTo115, upgradeTo116, upgradeTo117, upgradeTo118, upgradeTo119, upgradeTo120, upgradeTo121, upgradeTo122, upgradeTo123, upgradeTo124, upgradeTo125, upgradeTo126];
 
 /**
  * Brings a stored snapshot from version `from` to `STATE_VERSION`, before it is normalized: runs every step with
@@ -982,7 +992,7 @@ export function normalizeAnnouncement(raw: Partial<Announcement>): Announcement 
 
 export function normalizeThread(raw: Partial<ChatThread>): ChatThread {
   const t = "ChatThread";
-  return stripUndefined<ChatThread>({ id: need(raw, "id", t), name: need(raw, "name", t), from: raw.from, createdBy: need(raw, "createdBy", t), cycle: need(raw, "cycle", t) });
+  return stripUndefined<ChatThread>({ id: need(raw, "id", t), name: need(raw, "name", t), from: raw.from && { channel: need(raw.from, "channel", t), seq: need(raw.from, "seq", t) }, createdBy: need(raw, "createdBy", t), cycle: need(raw, "cycle", t) });
 }
 
 export function normalizeSharedPlanet(raw: Partial<SharedPlanetState>): SharedPlanetState {

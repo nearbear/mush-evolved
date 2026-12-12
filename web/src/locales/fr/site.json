@@ -106,6 +106,7 @@
     "thread_name_invalid": "Un fil doit avoir un nom de 40 caractères au plus.",
     "thread_exists": "Ce message a déjà un fil.",
     "message_not_found": "Ce message n'est plus là.",
+    "thread_source_invalid": "On ne peut pas lancer de fil depuis ce canal.",
     "chat_page_unavailable": "Cette page du chat n'est pas disponible.",
     "join_failed": "Impossible d'embarquer sur un vaisseau. Réessayez.",
     "too_many_launches": "Trop de parties solo lancées. Attendez une minute et réessayez.",

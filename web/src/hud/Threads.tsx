@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_CHAT_LENGTH, MAX_THREAD_NAME_LENGTH, chatPageOf, dayOf, clipName, nameRawCap, type ChannelId, type ChatLine, type FeatureChannel, type PlayerView, type SharedPlanetId, type ThreadId, planetPicture } from "@mush2/shared";
+import { MAX_CHAT_LENGTH, MAX_THREAD_NAME_LENGTH, chatPageOf, dayOf, clipName, nameRawCap, type ChannelId, type ChatLine, type FeatureChannel, type MessageRef, type PlayerView, type SharedPlanetId, type ThreadId, planetPicture } from "@mush2/shared";
 import { IconButton } from "./IconButton.tsx";
 import { MessageEntry, Thread, messageCounts, senderOf } from "./Thread.tsx";
 import { Scroller } from "./Scroller.tsx";
@@ -72,11 +72,11 @@ export function Threads({
   /** The new thread's first message, posted with it in one request (#589). Optional. */
   message: string;
   onMessage: (text: string) => void;
-  /** The global message the new thread will start from, if any. */
-  starter: number | null;
+  /** The message the new thread will start from, if any. */
+  starter: MessageRef | null;
   /** Closes the form and clears it: on Cancel, and once the server has made the thread. */
   onCancel: () => void;
-  onCreate: (name: string, from: number | undefined, message: string) => Submitted;
+  onCreate: (name: string, from: MessageRef | undefined, message: string) => Submitted;
   onChat: (channel: ChannelId, text: string, as?: string) => void;
   onToggle: (channel: ChannelId, seq: number, line: number) => void;
 }) {
@@ -87,19 +87,25 @@ export function Threads({
   const readable = view.readChannels.includes("global");
   const canStart = view.chatChannels.includes("global");
   const counts = messageCounts(view);
-  // By `seq`: in the view, or on an older page fetched for it (#355). Global messages are never deleted, so a starter
-  // not found here is one whose page hasn't arrived yet.
+  // By channel and `seq`: in the view, or on an older page fetched for it (#355). Messages in a thread source channel
+  // are never deleted, so a starter not found here is one whose page hasn't arrived yet.
   const pages = useChatPages();
-  const globalMessage = (seq: number | null | undefined) =>
-    seq == null ? undefined : (view.chat.find((m) => m.channel === "global" && m.seq === seq) ?? pages?.get("global", chatPageOf(seq))?.find((m) => m.seq === seq));
-  const starterMessage = globalMessage(starter);
+  const starterLine = (from: MessageRef | null | undefined) =>
+    from == null
+      ? undefined
+      : (view.chat.find((m) => m.channel === from.channel && m.seq === from.seq) ?? pages?.get(from.channel, chatPageOf(from.seq))?.find((m) => m.seq === from.seq));
+  const starterMessage = starterLine(starter);
   // The open thread's starter (and the one a new thread will start from) can sit two or more pages back: fetch its page.
   const openFrom = view.threads.find((th) => th.id === open)?.from;
-  const missing = [openFrom, starter].filter((seq): seq is number => seq != null && !globalMessage(seq));
-  const missingPages = [...new Set(missing.map(chatPageOf))].join(",");
+  const missing = [openFrom, starter].filter((from): from is MessageRef => from != null && !starterLine(from));
+  // One string, so the effect runs only when the set changes: a JSON list of [channel, page] pairs.
+  const missingPages = JSON.stringify([...new Set(missing.map((from) => JSON.stringify([from.channel, chatPageOf(from.seq)])))].sort());
   useEffect(() => {
-    if (!readable || !missingPages) return;
-    for (const page of missingPages.split(",")) pages?.request("global", Number(page));
+    if (!readable) return;
+    for (const key of JSON.parse(missingPages) as string[]) {
+      const [channel, page] = JSON.parse(key) as [ChannelId, number];
+      pages?.request(channel, page);
+    }
   }, [missingPages, readable, pages]);
   // When each thread and feature was last posted in: its newest message in the view (the view holds each channel's latest page).
   const last = lastActivity(view.chat);
@@ -145,7 +151,7 @@ export function Threads({
             failure={creating.failure}
             onSubmit={() => {
               const before = new Set(view.threads.map((th) => th.id));
-              creating.run(onCreate(name, starterMessage?.seq, message), () => {
+              creating.run(onCreate(name, starterMessage && starter ? starter : undefined, message), () => {
                 setAwaiting(before);
                 onCancel();
               });
@@ -195,7 +201,7 @@ export function Threads({
         </Scroller>
       </div>
       {view.threads.map((th) => {
-        const from = globalMessage(th.from);
+        const from = starterLine(th.from);
         return (
           <div key={th.id} className="feature" hidden={th.id !== open}>
             <Thread
@@ -210,7 +216,7 @@ export function Threads({
                 th.from === undefined || !(from || pages) ? undefined : from ? (
                   <MessageEntry character={senderOf(view, from)} mine={from.from === view.you.id} message={from} className="thread-head" />
                 ) : (
-                  // Global messages are never deleted: a starter not here is on a page still on its way.
+                  // Starter messages are never deleted: one not here is on a page still on its way.
                   <li className="sub thread-head">{t("itrackie.pages.loading")}</li>
                 )
               }
@@ -230,7 +236,7 @@ export function NewThreadButton({ view, composing, onComposing, onCancel }: { vi
 }
 
 /**
- * The form the + left of the Threads title opens: the global message the thread starts from (if any), its name, and
+ * The form the + left of the Threads title opens: the message the thread starts from (if any), its name, and
  * an optional first message in a box like a chat composer's, whose grip is below it and drags down, since the form sits
  * at the top of the list. Enter creates the thread, as it sends a chat message; Shift+Enter adds a line.
  */
@@ -262,7 +268,7 @@ function NewThreadForm({
   const [height, setHeight] = useState(CHAT_MIN_HEIGHT);
   const nameRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
-  // Opened from the +, or from "start a thread" under a global message: the name is next.
+  // Opened from the +, or from "start a thread" under a message: the name is next.
   useEffect(() => nameRef.current?.focus(), []);
   const submit = () => {
     if (name.trim() && !pending) onSubmit();

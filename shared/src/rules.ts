@@ -940,7 +940,7 @@ function unheardView(you: Readonly<PlayerState>, channels: ReadonlyMap<ChannelId
 
 /** Every thread, as a view carries it (for readers of global chat). */
 export function threadsView(state: Readonly<Pick<GameState, "threads">>): PlayerView["threads"] {
-  return state.threads.map(({ id, name, from, createdBy, cycle }) => ({ id, name, ...(from !== undefined && { from }), createdBy, cycle }));
+  return state.threads.map(({ id, name, from, createdBy, cycle }) => ({ id, name, ...(from !== undefined && { from: { ...from } }), createdBy, cycle }));
 }
 
 /**

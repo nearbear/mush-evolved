@@ -12,7 +12,7 @@ import { cheatRoomCheat, createGame, newCycle, setCheat, setRoleCheat, type Acti
 import { clearQueue, dropQueues, queueAction, tick } from "./queue.ts";
 import { walk } from "./spot.ts";
 import { activeHackOn, spoofChat } from "./radioPiracy.ts";
-import { createChannel, createThread, inviteToChannel, leaveChannel, renameChannel, sendChat, takeChatOutbox, toggleCheckbox } from "./chat.ts";
+import { createChannel, createThread, inviteToChannel, messageRefOf, leaveChannel, renameChannel, sendChat, takeChatOutbox, toggleCheckbox } from "./chat.ts";
 import { sharePlanet } from "./sharedPlanets.ts";
 import { sharePlants } from "./sharedPlants.ts";
 import { sharePilgred } from "./sharedPilgred.ts";
@@ -23,7 +23,7 @@ import { pruneReports } from "./reports.ts";
 import { inactivate, seen } from "./inactivity.ts";
 import { quarantine } from "./quarantine.ts";
 import { retireGame } from "./victory.ts";
-import type { ConfigOverrides, GameConfig, GameState, PlayerId, Role, Seat } from "./types.ts";
+import type { ConfigOverrides, GameConfig, GameState, MessageRef, PlayerId, Role, Seat } from "./types.ts";
 import type { CharacterId } from "./characters.ts";
 import type { HistoryStep } from "./viewHistory.ts";
 
@@ -156,7 +156,8 @@ function applyInputOnly(state: GameState, input: Input): ActionResult {
     case "createChannel":
       return createChannel(state, input.by, input.name, input.members);
     case "createThread":
-      return createThread(state, input.by, input.name, input.from, input.text);
+      // A record from before the source channels holds a bare global `seq` (`messageRefOf`).
+      return createThread(state, input.by, input.name, messageRefOf(input.from as MessageRef | number | undefined), input.text);
     case "sharePlanet":
       return sharePlanet(state, input.by, input.planet, input.sectors, input.text);
     case "sharePlants":

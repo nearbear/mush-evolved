@@ -17,7 +17,7 @@ import { inReadableBounds, readableFrom } from "./radioPiracy.ts";
 import { isComatose } from "./statuses.ts";
 import { recordStat } from "./stats.ts";
 import { ANNOUNCEMENTS_CHANNEL, CHAT_CHANNELS, GRAVEYARD_CHANNEL, MUSH_CHANNEL } from "./types.ts";
-import type { ChannelId, ChatMark, ChatMessage, ChatOutbox, GameState, LogParams, PlayerId, PlayerState, PrivateChannelId, RoomChannelId, RoomId, SeqRange, SharedPlanetId, ThreadId } from "./types.ts";
+import type { ChannelId, ChatMark, ChatMessage, ChatOutbox, GameState, LogParams, PlayerId, PlayerState, PrivateChannelId, RoomChannelId, RoomId, SeqRange, MessageRef, SharedPlanetId, ThreadId } from "./types.ts";
 import { MAX_CHAT_LENGTH, MAX_CHAT_LINES } from "./chatLimits.ts";
 
 export { MAX_CHAT_LENGTH, MAX_CHAT_LINES };
@@ -430,31 +430,65 @@ export function toggleCheckbox(state: GameState, playerId: PlayerId, channel: Ch
 
 // ---- Threads ---------------------------------------------------------------
 // Discord-style threads under global chat (decided 2026-10-21). Anyone who can
-// post in global chat may start one, on its own or from a global message (one
-// thread per message), and its access is global chat's. No cap on how many.
+// post in global chat may start one, on its own or from a message in a thread
+// source channel (one thread per message), and its access is global chat's. No cap on how many.
+
+/** What a thread source channel allows: `gameLines`, whether the game's own lines (NERON's, `system`) can start a thread. */
+export interface ThreadSourceRules {
+  gameLines: boolean;
+}
+
+/**
+ * The channels a thread can start from a message in (Announcements: owner, 2026-12-12). The only place that decides
+ * it: the protocol, the server and the client all ask `threadSource`. Every channel listed must be readable by everyone
+ * who reads global chat (tested in threads.test.ts), since every global reader sees each thread and what it starts from.
+ */
+export const THREAD_SOURCES: Readonly<Partial<Record<ChannelId, ThreadSourceRules>>> = {
+  global: { gameLines: false },
+  [ANNOUNCEMENTS_CHANNEL]: { gameLines: true },
+};
+
+/** The rules for starting a thread from a message in `channel`, or undefined if threads can't start there. */
+export function threadSource(channel: ChannelId): ThreadSourceRules | undefined {
+  return Object.hasOwn(THREAD_SOURCES, channel) ? THREAD_SOURCES[channel] : undefined;
+}
+
+/** Whether a thread starts from this message. */
+export const sameMessage = (a: MessageRef | undefined, b: MessageRef): boolean => a !== undefined && a.channel === b.channel && a.seq === b.seq;
+
+/**
+ * A `from` as a `MessageRef`. Before the source channels (2026-12-12), `from` was a global message's bare `seq`: a client
+ * from then still sends one, and recorded inputs replay with it, so a number means global chat.
+ */
+export function messageRefOf(from: MessageRef | number | undefined): MessageRef | undefined {
+  return typeof from === "number" ? { channel: "global", seq: from } : from;
+}
 
 /** A known emote counts as one character (`nameLength`, #526). */
 export const MAX_THREAD_NAME_LENGTH = 40;
 
 /**
- * `fromMessage` is a global message's `seq`. Global messages are never deleted, so any `seq` below the count exists.
+ * `from` is a message in a thread source channel (`threadSource`). Their messages are never deleted, so any `seq`
+ * below the channel's count exists. Whether a game line may start one (`gameLines`) is the client's to offer: the
+ * message's page may have left the state, so the rules can't always look.
  * A non-blank `text` is the thread's first message (#589), posted by `sendChat` under every chat rule: if it is
  * refused, so is the thread.
  */
-export function createThread(state: GameState, playerId: PlayerId, rawName: string, fromMessage?: number, text?: string): ActionResult {
+export function createThread(state: GameState, playerId: PlayerId, rawName: string, from?: MessageRef, text?: string): ActionResult {
   const p = findPlayer(state, playerId);
   if (!p || !chatChannels(state, p).includes("global")) return fail("thread_forbidden");
   // A name is one line.
   const name = rawName.replace(/\s+/g, " ").trim();
   if (!name || !nameFits(name, MAX_THREAD_NAME_LENGTH)) return fail("thread_name_invalid");
-  if (fromMessage !== undefined) {
-    if (!Number.isSafeInteger(fromMessage) || fromMessage < 0 || fromMessage >= (state.chatSeq.global ?? 0)) return fail("message_not_found");
-    if (state.threads.some((t) => t.from === fromMessage)) return fail("thread_exists");
+  if (from !== undefined) {
+    if (!threadSource(from.channel)) return fail("thread_source_invalid");
+    if (!Number.isSafeInteger(from.seq) || from.seq < 0 || from.seq >= (state.chatSeq[from.channel] ?? 0)) return fail("message_not_found");
+    if (state.threads.some((t) => sameMessage(t.from, from))) return fail("thread_exists");
   }
 
   const next = cloneState(state);
   const id: ThreadId = `th-${next.nextThreadId++}`;
-  next.threads.push({ id, name, ...(fromMessage !== undefined && { from: fromMessage }), createdBy: playerId, cycle: next.cycle });
+  next.threads.push({ id, name, ...(from !== undefined && { from: { channel: from.channel, seq: from.seq } }), createdBy: playerId, cycle: next.cycle });
   if (text === undefined || !text.trim()) return { ok: true, state: next };
   return sendChat(next, playerId, id, text);
 }

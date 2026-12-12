@@ -415,8 +415,9 @@ describe("createThread wire parser (#107)", () => {
     expect(parse({ type: "createThread", name: "Discussion", from: 4, extra: 1 })).toEqual({
       type: "createThread",
       name: "Discussion",
-      from: 4,
+      from: { channel: "global", seq: 4 },
     });
+    expect(parse({ type: "createThread", name: "News", from: { channel: "announcements", seq: 2, extra: 1 } })).toEqual({ type: "createThread", name: "News", from: { channel: "announcements", seq: 2 } });
   });
 
   it("enforces name length bound", () => {
@@ -433,6 +434,9 @@ describe("createThread wire parser (#107)", () => {
     ["float from", { type: "createThread", name: "Plan", from: 1.5 }],
     ["string from", { type: "createThread", name: "Plan", from: "1" }],
     ["NaN from", { type: "createThread", name: "Plan", from: Number.NaN }],
+    ["unknown channel in from", { type: "createThread", name: "Plan", from: { channel: "nope", seq: 1 } }],
+    ["from without seq", { type: "createThread", name: "Plan", from: { channel: "global" } }],
+    ["from without channel", { type: "createThread", name: "Plan", from: { seq: 1 } }],
   ];
 
   it.each(BAD_CREATE_THREAD_INPUTS)("refuses bad createThread input: %s", (_label, msg) => {

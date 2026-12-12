@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNames } from "../i18n/names.ts";
 import { Tabs } from "@base-ui/react/tabs";
-import { ANNOUNCEMENTS_CHANNEL, blurredVision, GRAVEYARD_CHANNEL, MUSH_CHANNEL, roomChannel, type ChannelId, type ChatLine, type ChatRead, type FeatureChannel, type PlayerView, type PrivateChannelId, type SharedPlanetId, type ThreadId, unreadCount } from "@mush2/shared";
+import { ANNOUNCEMENTS_CHANNEL, blurredVision, GRAVEYARD_CHANNEL, MUSH_CHANNEL, roomChannel, type ChannelId, type ChatLine, type ChatRead, type FeatureChannel, type MessageRef, type PlayerView, type PrivateChannelId, type SharedPlanetId, type ThreadId, unreadCount } from "@mush2/shared";
 import { ChatDraftsContext, createDraftStore } from "../chatDrafts.ts";
 import { useChatReadStore, useReadSnapshot } from "../chatRead.ts";
 import { featureOf, mentionsByFeature, mentionsByTab, readAllInFeature, readAllOn, tabOf, unreadByFeature, unreadByTab, type TabId } from "./chatTabs.ts";
@@ -111,7 +111,7 @@ export function ITrackie({
   planetRequest?: { id: SharedPlanetId; key: number } | null;
   onChat: (channel: ChannelId, text: string, as?: string) => void;
   /** Starts a thread under global chat, from global message `from` or on its own, with its first message when `text` isn't blank (#589). */
-  onCreateThread: (name: string, from: number | undefined, text: string) => Submitted;
+  onCreateThread: (name: string, from: MessageRef | undefined, text: string) => Submitted;
   /** Tick or untick a checkbox in one of your own messages (`line` is 0-based). */
   onToggle: (channel: ChannelId, seq: number, line: number) => void;
   /** Absent in a read-only view (a replay): no leaving, inviting or creating private channels. */
@@ -177,12 +177,12 @@ export function ITrackie({
   const roomAlert = hasUnreadDanger(view, logRead) || tabMentions.room;
   const readStore = useChatReadStore();
   const logStore = useLogReadStore();
-  // The new-thread form: whether it is open, the name, the first message and the global message it starts from. Kept
-  // here so a message in global chat can fill them.
+  // The new-thread form: whether it is open, the name, the first message and the message it starts from. Kept
+  // here so a message in a thread source channel can fill them.
   const [composing, setComposing] = useState(false);
   const [threadName, setThreadName] = useState("");
   const [threadMessage, setThreadMessage] = useState("");
-  const [starter, setStarter] = useState<number | null>(null);
+  const [starter, setStarter] = useState<MessageRef | null>(null);
   const closeComposer = () => {
     setComposing(false);
     setStarter(null);
@@ -275,8 +275,9 @@ export function ITrackie({
       setTab("threads");
     },
     start: (m) => {
-      setStarter(m.seq);
-      setThreadName(threadNameFrom(m.text));
+      setStarter({ channel: m.channel, seq: m.seq });
+      // A NERON announcement has no text of its own: name the thread from its translated line.
+      setThreadName(threadNameFrom(m.system ? names.logLine(m.system) : m.text));
       setComposing(true);
       setOpen(null);
       setTab("threads");
@@ -378,7 +379,7 @@ export function ITrackie({
           </Tabs.Panel>
 
           <Tabs.Panel className="itrackie-panel" value="announcements" aria-label={t(TAB_TITLES.announcements)} keepMounted>
-            <Thread view={view} channel={ANNOUNCEMENTS_CHANNEL} onToggle={onToggle} active={activeTab === "announcements"} />
+            <Thread view={view} channel={ANNOUNCEMENTS_CHANNEL} onToggle={onToggle} threadLinks={threadLinks} active={activeTab === "announcements"} />
           </Tabs.Panel>
 
           <Tabs.Panel className="itrackie-panel" value="global" aria-label={t(TAB_TITLES.global)} keepMounted>

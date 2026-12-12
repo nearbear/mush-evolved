@@ -621,7 +621,7 @@ export function GameView({ view: given, send, onLeave, waking = false, cheatsAll
           planetRequest={planetRequest}
           quiet={readOnly}
           onChat={chat}
-          onCreateThread={(name, from, text) => request({ type: "createThread", name, ...(from !== undefined && { from }), ...(text?.trim() && { text }) })}
+          onCreateThread={(name, from, text) => request({ type: "createThread", name, ...(from && { from }), ...(text?.trim() && { text }) })}
           onToggle={(channel, seq, line) => noticeFailure(request({ type: "toggleCheckbox", channel, seq, line }, { reuse: false }))}
           channels={
             readOnly

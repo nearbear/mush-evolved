@@ -106,6 +106,7 @@
     "thread_name_invalid": "Un hilo necesita un nombre de hasta 40 caracteres.",
     "thread_exists": "Ese mensaje ya tiene un hilo.",
     "message_not_found": "Ese mensaje ya no está.",
+    "thread_source_invalid": "No se pueden abrir hilos desde ese canal.",
     "chat_page_unavailable": "Esa página del chat no está disponible.",
     "join_failed": "No se pudo embarcar en una nave. Inténtalo de nuevo.",
     "too_many_launches": "Demasiadas partidas individuales iniciadas. Espera un minuto e inténtalo de nuevo.",

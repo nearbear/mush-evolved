@@ -106,6 +106,7 @@
     "thread_name_invalid": "A thread needs a name of up to 40 characters.",
     "thread_exists": "That message already has a thread.",
     "message_not_found": "That message is no longer there.",
+    "thread_source_invalid": "Threads can't be started from that channel.",
     "chat_page_unavailable": "That page of chat isn't available.",
     "join_failed": "Couldn't board a ship. Try again.",
     "too_many_launches": "Too many single-player games started. Wait a minute and try again.",

@@ -1,7 +1,7 @@
 import { Fragment, memo, useLayoutEffect, useRef, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNames } from "../i18n/names.ts";
-import { chatPageOf, everyoneChannel, jsonEqual, mentionsEveryone, mentionsUsername, type CharacterId, type ChannelId, type ChatLine, type PlayerId, type PlayerView, type SeqRange, type ThreadId } from "@mush2/shared";
+import { chatPageOf, sameMessage, threadSource, everyoneChannel, jsonEqual, mentionsEveryone, mentionsUsername, type CharacterId, type ChannelId, type ChatLine, type PlayerId, type PlayerView, type SeqRange, type ThreadId } from "@mush2/shared";
 import { useChatDraft, useChatDrafts } from "../chatDrafts.ts";
 import { pageItems, useChatPages } from "../chatPages.tsx";
 import { messageKey, useChatReadStore, useLocalReads, useReadCount } from "../chatRead.ts";
@@ -105,6 +105,10 @@ export const Thread = memo(function Thread({ view, channel, placeholder, onSend,
   const enabled = own || hackTarget !== undefined;
   const live = view.chat.filter((m) => m.channel === channel);
   const counts = threadLinks && messageCounts(view);
+  // Where threads start from (`threadSource`, shared): only with somewhere to open them (`threadLinks`).
+  const source = threadLinks && threadSource(channel);
+  // Starting a thread is posting in global chat, whichever channel the message is in (that one may be read-only).
+  const canThread = view.chatChannels.includes("global");
   const paging = usePaging(view, channel);
   const messages = paging.messages ?? live;
   const actions = useHandlers(onSend, onToggle, threadLinks);
@@ -141,7 +145,9 @@ export const Thread = memo(function Thread({ view, channel, placeholder, onSend,
           {readable && paging.loading && <li className="sub">{t("itrackie.pages.loading")}</li>}
           {readable && !paging.loading && messages.length === 0 && !unsent && <li className="sub">{t("itrackie.noMessages")}</li>}
           {messages.map((m, i) => {
-            const thread = threadLinks && !m.system ? view.threads.find((th) => th.from === m.seq) : undefined;
+            // Threads start from players' messages in a source channel, and from its game lines where it allows them.
+            const threadable = !!source && (!m.system || source.gameLines);
+            const thread = threadable ? view.threads.find((th) => sameMessage(th.from, m)) : undefined;
             const mine = m.from === view.you.id;
             return (
               <Fragment key={messageKey(m)}>
@@ -152,7 +158,7 @@ export const Thread = memo(function Thread({ view, channel, placeholder, onSend,
                   mine={mine}
                   unread={unread(m)}
                   canToggle={mine && enabled}
-                  canStartThread={!!threadLinks && !thread && enabled}
+                  canStartThread={threadable && !thread && canThread}
                   threadId={thread?.id}
                   threadName={thread?.name}
                   threadCount={thread ? (counts?.get(thread.id) ?? 0) : undefined}
@@ -522,6 +528,8 @@ export function MessageEntry({
     </span>
   );
   if (m.system) {
+    // Where game lines start threads (`gameLines`), NERON's ⋯ menu does it like a player's message; a replay keeps its own tools.
+    const systemTools = id === undefined && menu?.onStartThread ? <MessageMenu {...menu} /> : undefined;
     if (isNeronMessage(m.system.key)) {
       return (
         <FeedEntry
@@ -529,12 +537,14 @@ export function MessageEntry({
           name={<NeronName />}
           at={m.at}
           className={[className, "entry-neron-announcement"].filter(Boolean).join(" ")}
+          tools={systemTools}
           seq={seq}
           pos={pos}
           unread={unread}
         >
           <LogText entry={m.system} />
-          {replayTools}
+          {children}
+          {id !== undefined && replayTools}
         </FeedEntry>
       );
     }
@@ -553,7 +563,8 @@ export function MessageEntry({
     return (
       <FeedEntry marker={<InfoMarker />} at={m.at} className={className} seq={seq} pos={pos} unread={unread}>
         <LogText entry={m.system} />
-        {replayTools}
+        {children}
+        {id !== undefined && replayTools}
       </FeedEntry>
     );
   }

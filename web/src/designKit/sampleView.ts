@@ -160,7 +160,7 @@ export function say(state: GameState, channel: ChannelId, text: string, id: Play
 
 /** `id` starts a thread under global chat, from global message `from` or on its own. */
 export function thread(state: GameState, name: string, from?: number, id: PlayerId = SAMPLE_SEAT): GameState {
-  return must(createThread(state, id, name, from), "thread");
+  return must(createThread(state, id, name, from === undefined ? undefined : { channel: "global", seq: from }), "thread");
 }
 
 /** `id` opens a private channel named `name` and invites `members` (the chat rules; refused invites are skipped). */

@@ -111,7 +111,7 @@ function handFilled() {
   game.chat.push({ id: 78, seq: 0, cycle: 1, at: 6, channel: "mush", from: null, isBot: false, text: "", system: { key: "s", params: { n: 2 } } });
   game.chat.push({ id: 79, seq: 0, cycle: 1, at: 7, channel: "global", from: a.id, isBot: false, text: "to the bridge", announcement: 3 });
   game.channels.push({ id: "pc-1", name: "", members: [a.id, b.id], createdBy: a.id, planningClosed: true, day: 1, cycleOfDay: 2 });
-  game.threads.push({ id: "th-1", name: "t", from: 3, createdBy: b.id, cycle: 4 });
+  game.threads.push({ id: "th-1", name: "t", from: { channel: "global", seq: 3 }, createdBy: b.id, cycle: 4 });
   game.plans.push({
     id: "plan-1",
     channel: "pc-1",

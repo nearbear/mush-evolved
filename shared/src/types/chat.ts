@@ -119,16 +119,23 @@ export interface PrivateChannel {
   cycleOfDay: number;
 }
 
+/** One message: its channel and its `seq` there. */
+export interface MessageRef {
+  channel: ChannelId;
+  seq: number;
+}
+
 /**
  * A Discord-style thread under global chat (decided 2026-10-21): named, started
- * from a global message or on its own, with global chat's read and post access.
+ * from a message in one of the thread source channels (`THREAD_SOURCES` in chat.ts) or on its own, with global chat's
+ * read and post access.
  * No cap on how many; the server's chat rate limit is the only brake.
  */
 export interface ChatThread {
   id: ThreadId;
   name: string;
-  /** The `seq` of the global message it was started from. At most one thread per message. */
-  from?: number;
+  /** The message it was started from. At most one thread per message. */
+  from?: MessageRef;
   createdBy: PlayerId;
   cycle: number;
 }
