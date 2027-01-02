@@ -67,7 +67,7 @@ export function lookOf(s: SceneSprite): Look {
       look.glow = { token: "--accent", sigma: 1.5 };
       break;
     case "selected":
-      // Thick: on phones it is the only sign of what the peek bar acts on (the bar shows no name). It holds still, so a
+      // Thick: on phones it and the Inspect button are the only signs of what is selected. It holds still, so a
       // selection asks for no frames. Its own shadow replaces the sprite's.
       look.outline = { token: "--highlight", width: 2, alpha: 0.8 };
       look.shadow = { x: 0, y: 2, sigma: 2, alpha: 0.6, gain: 4 };

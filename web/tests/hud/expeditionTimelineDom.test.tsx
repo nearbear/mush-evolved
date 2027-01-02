@@ -155,7 +155,7 @@ describe("ExpeditionTimeline", () => {
     }
   });
 
-  it("hides the ID card while lost, and hides the mobile peek bar on expedition and lost screens", () => {
+  it("hides the ID card while lost, and on a phone on an expedition too", () => {
     const lostInPlace: PlayerView = {
       ...expeditionSamples.lost,
       you: { ...expeditionSamples.lost.you, room: `LOST:${expeditionSamples.lost.you.id}` },
@@ -168,7 +168,7 @@ describe("ExpeditionTimeline", () => {
     expect(container.querySelector(".self-hud")).toBeNull();
     expect(container.querySelector(".nameplate")).toBeNull();
     cleanup();
-    // Mobile: no peek bar in Icarus or while lost.
+    // Mobile: none in the Icarus or while lost.
     const origMatchMedia = window.matchMedia;
     window.matchMedia = (query: string) =>
       ({ matches: query.includes("1023"), media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) as MediaQueryList;
@@ -178,14 +178,13 @@ describe("ExpeditionTimeline", () => {
           <GameView view={expeditionSamples.away} onLeave={() => {}} />
         </I18nextProvider>,
       );
-      expect(awayMobile.container.querySelector(".peek-bar")).toBeNull();
+      expect(awayMobile.container.querySelector(".nameplate")).toBeNull();
       cleanup();
       const lostMobile = render(
         <I18nextProvider i18n={i18n}>
           <GameView view={lostInPlace} onLeave={() => {}} />
         </I18nextProvider>,
       );
-      expect(lostMobile.container.querySelector(".peek-bar")).toBeNull();
       expect(lostMobile.container.querySelector(".nameplate")).toBeNull();
     } finally {
       window.matchMedia = origMatchMedia;

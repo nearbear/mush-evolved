@@ -273,28 +273,24 @@ async function joinMobile(page: Page, name: string): Promise<void> {
   if (await page.locator(".minimap.expanded").count()) throw new Error("the minimap should start collapsed");
 }
 
-/** The phone pass: taps, the peek bar, panel switching, a wide room, and landscape. */
+/** The phone pass: taps, the Inspect button over what is selected, panel switching, a wide room, and landscape. */
 async function mobileSteps(page: Page, step: Step): Promise<void> {
   const nav = (name: string) => page.locator(".bottom-nav").getByRole("button", { name: new RegExp(`^${name}(,|$)`) }).tap();
-  const peek = page.locator(".peek-bar");
+  const inspectButton = page.locator(".overhead-inspect button");
+  const inspectedName = page.locator(".inspect .inspect-head-name strong");
 
-  await step("m02-peek-person", async () => {
+  await step("m02-select-person", async () => {
     if (!(await targets(page, otherPerson)).length) throw new Skip("nobody else in the room");
     const at = await firstHit(page, otherPerson);
     await page.touchscreen.tap(at.x, at.y);
-    await peek.getByRole("button", { name: "More" }).waitFor();
-    // The peek bar keeps one row of actions; the rest are clipped, inert, and reached through More.
-    const inert = (await page.evaluate(`[...document.querySelectorAll(".peek-actions > *")].map((b) => b.inert)`)) as boolean[];
-    console.log(`      peek actions: ${inert.filter((i) => !i).length} shown, ${inert.filter(Boolean).length} behind More`);
+    await inspectButton.waitFor();
   });
 
-  await step("m03-peek-examine", async () => {
+  await step("m03-examine", async () => {
     const at = await firstHit(page, isEquipment);
     await page.touchscreen.tap(at.x, at.y);
-    // The bar shows no name; its label is "Selection: <name>".
-    const name = ((await peek.getAttribute("aria-label")) ?? "").replace(/^Selection: /, "").trim();
-    // Examine lives in the Inspect panel, behind the peek bar's More.
-    await peek.getByRole("button", { name: "More" }).tap();
+    await inspectButton.tap();
+    const name = (await inspectedName.innerText()).trim();
     await doubleTap(page, page.locator(".inspect").getByRole("button", { name: "Examine" }));
     await nav("iTrackie");
     await page.getByRole("tab", { name: "Room log" }).tap();
@@ -325,10 +321,12 @@ async function mobileSteps(page: Page, step: Step): Promise<void> {
     await tiles.first().tap();
     // The selected tile shows its tooltip on touch (no hover there).
     await page.locator(".tooltip").filter({ visible: true }).first().waitFor();
-    // The peek bar's Take/Drop leaves the panel open (a press elsewhere in the room view closes it).
-    const peekAction = page.locator(".peek-bar").locator('[data-action="take"], [data-action="drop"]').first();
-    await doubleTap(page, peekAction);
-    if (!(await page.locator(".inventory-popup").isVisible())) throw new Error("the peek bar's Take/Drop closed the inventory");
+    // Its Take or Drop is on the Inspect tab, which closes the inventory: open it again for the picture and the drag.
+    await nav("Inspect");
+    await doubleTap(page, page.locator(".inspect-actions").locator('[data-action="take"], [data-action="drop"]').first());
+    await nav("Room");
+    await page.getByRole("button", { name: /^Inventory/ }).tap();
+    await page.locator(".inventory-popup").waitFor();
   });
 
   await step("m05d-drag", async () => {
@@ -424,13 +422,13 @@ async function mobileSteps(page: Page, step: Step): Promise<void> {
   });
 }
 
-/** Tap the first reachable door, then Go in the peek bar; waits for the new room. */
+/** Double tap the first reachable door; waits for the new room. */
 async function walkThroughDoor(page: Page): Promise<void> {
   await closeTips(page); // a new tip can appear in any room
   const before = await page.locator(".room-title").innerText();
   const at = await firstHit(page, isReachableDoor);
   await page.touchscreen.tap(at.x, at.y);
-  await doubleTap(page, page.locator(".peek-bar").getByRole("button", { name: "Go" }));
+  await page.touchscreen.tap(at.x, at.y);
   await page.locator(".room-title", { hasNotText: before }).waitFor();
   await page.locator(".iso-room[data-leaving]").waitFor({ state: "detached" });
   await waitForArt(page);

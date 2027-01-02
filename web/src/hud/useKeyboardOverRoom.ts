@@ -2,13 +2,13 @@
 //
 // The viewport meta's interactive-widget=resizes-content shrinks the page (and 100dvh) when the keyboard opens, which
 // the chat input wants: its feed and field get everything above the keyboard. In the room view that would shrink the
-// notes and inventory panels and lift the peek bar over the keyboard, though you never need the peek bar while typing.
+// notes and inventory panels.
 // So while a text field in the room view has focus, the game keeps the height it had before the keyboard opened
-// (--game-height on main.game, responsive.css), and the keyboard draws over the peek bar and the bottom nav. The
+// (--game-height on main.game, responsive.css), and the keyboard draws over the bottom nav. The
 // browser still scrolls the page to keep the caret in sight if it goes under the keyboard.
 //
 // It also marks main.game with data-keyboard while a text field has focus and the keyboard is up, which hides the
-// bottom nav and peek bar while typing in chat (responsive.css). Focus alone isn't enough: closing the keyboard
+// bottom nav while typing in chat (responsive.css). Focus alone isn't enough: closing the keyboard
 // (Android's back button) leaves the field focused, and the nav has to come back then.
 
 import { type RefObject, useEffect } from "react";

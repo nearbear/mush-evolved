@@ -1,5 +1,5 @@
 // The iTrackie minigame panel (#742, #745): while a minigame is running, a living player with their own working
-// iTrackie, carried or in their room, gets a free action on it (in InspectPanel and PeekBar) that opens this terminal panel.
+// iTrackie, carried or in their room, gets a free action on it (in InspectPanel) that opens this terminal panel.
 
 import { Dialog } from "@base-ui/react/dialog";
 import {

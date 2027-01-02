@@ -19,7 +19,7 @@
    width. */
 .room-view:has(> .space-cockpit) .ship-controls {
   right: 0.5rem;
-  bottom: calc(0.5rem + var(--corner-button) + 0.5rem + var(--peek-clear, 0px));
+  bottom: calc(0.5rem + var(--corner-button) + 0.5rem + var(--foot-row, 0px));
 }
 .fx-sprite {
   display: block;
@@ -113,7 +113,7 @@
 .space-turrets {
   grid-row: 2;
   justify-self: end;
-  margin: 0 8px calc(8px + var(--peek-clear, 0px) / var(--ui-zoom)) 0;
+  margin: 0 8px calc(8px + var(--foot-row, 0px) / var(--ui-zoom)) 0;
   display: grid;
   grid-template-columns: repeat(4, auto);
   align-items: end;
@@ -286,7 +286,7 @@
 .space-pack {
   position: absolute;
   left: 8px;
-  bottom: calc(8px + var(--peek-clear, 0px) / var(--ui-zoom));
+  bottom: calc(8px + var(--foot-row, 0px) / var(--ui-zoom));
   max-height: calc(100% - 16px);
   display: flex;
   flex-direction: column;

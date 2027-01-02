@@ -6,7 +6,7 @@
 // (except for lost crew members, whose podium stays empty with their name and no HP), and each active member shows
 // their heart icon and HP beside their name. Under them, a TechnoBox bar like the patrol cockpit's (PatrolCockpit.tsx):
 // docked, Launch expedition and Leave the Icarus; away, the planet and the report (the return timer is in the top bar).
-// The panel has the room view to itself: no ID card, minimap or mobile peek bar over it, the iso view's star field and
+// The panel has the room view to itself: no ID card or minimap over it, the iso view's star field and
 // orbited planet behind, and the seats resting on the bar. The floor's items are in the inventory panel as in any room.
 
 import { actionVisibility, type Action, type CharacterId, type PlayerView, type Target } from "@mush2/shared";

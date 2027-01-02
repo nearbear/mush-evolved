@@ -3,7 +3,7 @@
 //   `you.announcementSeen` isn't its id, and closing it sends `seeAnnouncement`, so it stays closed on every device
 //   (closed here at once, and sent until the view shows it seen: `Acknowledgements.tsx`).
 // - `AnnounceButton`: on your iTrackie (Comms Officer access, above Factory reset) and/or your carried Megaphone
-//   (no iTrackie needed), in the Inspect panel and the phone's peek bar, driven by `view.announceFrom`. No reopen
+//   (no iTrackie needed), in the Inspect panel, driven by `view.announceFrom`. No reopen
 //   button: the Announcements tab entry is the record.
 // - The composer behind Announce: free text with chat's limit; the server moderates it and the rules check it again.
 // The announcement's entry in the Announcements tab is drawn by `MessageEntry` (Thread.tsx), from `ChatLine.announcement`.

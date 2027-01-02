@@ -1,14 +1,13 @@
-// The kit's in-game HUD sections: top bar, ship card (phone), Inspect, inventory, action queue, tip, peek bar and the
+// The kit's in-game HUD sections: top bar, ship card (phone), Inspect, inventory, action queue, tip and the
 // status and item attribute icon catalogs. Each renders the real component on a sample view (samples.ts). Dev-only.
 
-import { DEFAULT_CONFIG, doorId, statusIdsFor, type PlayerView, type RoomId, type Target } from "@mush2/shared";
+import { DEFAULT_CONFIG, statusIdsFor, type PlayerView, type Target } from "@mush2/shared";
 import { useState } from "react";
 import { ActionQueue } from "../hud/ActionQueue.tsx";
 import { InspectPanel } from "../hud/InspectPanel.tsx";
 import { ItemAttrIcons } from "../hud/ItemAttrIcons.tsx";
 import { InventoryOverlay } from "../hud/InventoryOverlay.tsx";
 import { ZoomControls } from "../hud/ZoomControls.tsx";
-import { PeekBar } from "../hud/PeekBar.tsx";
 import { PlantStates } from "../hud/PlantStates.tsx";
 import { ShipOverlay } from "../hud/ShipOverlay.tsx";
 import { StatusIcons } from "../hud/StatusIcons.tsx";
@@ -222,37 +221,6 @@ export function RoomCornerSection() {
         <div className="room-view m2k-room m2k-room-tall">
           <TipCard view={freshView} />
         </div>
-      </Figure>
-    </Section>
-  );
-}
-
-const NO_ROOMS = new Set<RoomId>();
-
-export function PeekBarSection() {
-  const equipment = humanView.roomEquipment[0];
-  return (
-    <Section
-      id="peek-bar"
-      heading="Peek bar (phone)"
-      about={
-        <>
-          <code>hud/PeekBar.tsx</code>: the phone&apos;s bar over the bottom of the room view for whatever was tapped (no name: the selection is outlined in the room). Its CSS shows it only
-          below 1024px, so narrow the window to see these.
-        </>
-      }
-      row="m2k-stack"
-    >
-      <Figure caption="Yourself (the default)">
-        <PeekBar view={humanView} target={self(humanView)} reachable={NO_ROOMS} onAction={noop} onMove={noop} onMore={noop} />
-      </Figure>
-      {equipment && (
-        <Figure caption="Equipment">
-          <PeekBar view={humanView} target={{ kind: "equipment", id: equipment.id }} reachable={NO_ROOMS} onAction={noop} onMove={noop} onMore={noop} />
-        </Figure>
-      )}
-      <Figure caption="A door you can't go through">
-        <PeekBar view={humanView} target={{ kind: "door", id: humanView.doors[0]?.id ?? doorId(humanView.you.room, "CORRIDOR_A") }} reachable={NO_ROOMS} onAction={noop} onMove={noop} onMore={noop} />
       </Figure>
     </Section>
   );

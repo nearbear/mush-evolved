@@ -33,7 +33,7 @@ export function measureBand(room: Element): { top: number; bottom: number } | un
 
 /**
  * While open, the panel's top and bottom offsets inside the room view (measureBand). Measured on layout and whenever
- * the room view, the cards or the phone's peek bar resize.
+ * the room view, or the cards resize.
  */
 export function useBand(open: boolean, rootRef: RefObject<HTMLElement | null>): CSSProperties | undefined {
   const [band, setBand] = useState<{ top: number; bottom: number }>();
@@ -43,7 +43,7 @@ export function useBand(open: boolean, rootRef: RefObject<HTMLElement | null>): 
     if (!next) return; // a hidden phone tab: measure when it shows
     setBand((old) => (old?.top === next.top && old.bottom === next.bottom ? old : next));
   }, [rootRef]);
-  // After every render too: the cards move without resizing (the peek bar appearing lifts the minimap's card).
+  // After every render too: the cards move without resizing (one appearing beside another).
   useLayoutEffect(() => {
     if (open) measure();
   });
@@ -52,7 +52,7 @@ export function useBand(open: boolean, rootRef: RefObject<HTMLElement | null>): 
     if (!open || !room) return;
     const ro = new ResizeObserver(measure);
     ro.observe(room);
-    for (const el of room.querySelectorAll(`${ID_CARD}, ${BELOW}, .peek-bar`)) ro.observe(el);
+    for (const el of room.querySelectorAll(`${ID_CARD}, ${BELOW}`)) ro.observe(el);
     return () => ro.disconnect();
   }, [open, measure, rootRef]);
   return open && band ? { top: band.top, bottom: band.bottom } : undefined;
@@ -63,7 +63,6 @@ export function RoomOverlay({
   label,
   open,
   onOpenChange,
-  keepOpen,
   panel,
   controls,
 }: {
@@ -74,8 +73,6 @@ export function RoomOverlay({
   /** Controlled by the room view's focus (useRoomFocus): at most one overlay is open. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Presses on what this selector matches leave the panel open (useOverlayDismiss). */
-  keepOpen?: string;
   /** The panel's body, rendered only while open. `closePanel` is for its ×: it returns keyboard focus to the overlay's button. */
   panel: (closePanel: () => void) => ReactNode;
   /** The buttons, given the open panel's id for their `aria-controls`. */
@@ -84,7 +81,7 @@ export function RoomOverlay({
   const rootRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
-  useOverlayDismiss(open, close, rootRef, keepOpen === undefined ? {} : { keepOpen });
+  useOverlayDismiss(open, close, rootRef);
   const closePanel = () => {
     close();
     rootRef.current?.querySelector<HTMLElement>(`.${name}-controls button`)?.focus({ preventScroll: true });

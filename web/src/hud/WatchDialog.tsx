@@ -1,5 +1,5 @@
 // The camera picker for Watch (`watch`, Watchman #713). The server offers one option per room with a camera; these are
-// collapsed into a single button on your own panel (InspectPanel / PeekBar), which opens this dialog to pick one.
+// collapsed into a single button on your own panel (InspectPanel), which opens this dialog to pick one.
 
 import { Dialog } from "@base-ui/react/dialog";
 import type { Action, ActionOption, PlayerView } from "@mush2/shared";

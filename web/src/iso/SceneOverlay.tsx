@@ -11,7 +11,7 @@ import { BUBBLE_MS, type Bubble } from "../scene/useSpeechBubbles.ts";
 import { Markdown } from "../hud/Markdown.tsx";
 import { useOverheadNames } from "../overheadNames.ts";
 import { roleKey, useReplayHud } from "../hud/replayHud.tsx";
-import { MUSH_ICON } from "../art/assets.ts";
+import { MUSH_ICON, TAB_ICONS } from "../art/assets.ts";
 import type { FrameTarget, Occupant } from "./scene.ts";
 import { useDomFrame } from "./useDomFrame.ts";
 
@@ -26,14 +26,48 @@ export interface Anchor {
   person: Pick<Occupant, "id" | "statuses" | "busy"> & { character?: Occupant["character"] };
 }
 
+/** What is selected: the Inspect button stands over it. `key` is its sprite's; a person's or hostile's is also their anchor's. */
+export interface Inspected {
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Over every other anchor, so a neighbour's badges never cover the button. */
+const INSPECTED_Z = 10000;
+
+/** The magnifying glass nearest the head; everything else over it stacks above (--inspect-height, iso.css). The same size at any zoom. */
+function InspectButton({ onInspect }: { onInspect: () => void }) {
+  const { t } = useTranslation();
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps presses on the button inside it from reaching the room, which would read them as a press on the floor.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: as above, nothing to do from the keyboard.
+    <div className="overhead-inspect" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <button type="button" className="icon-regular" onClick={onInspect} aria-label={t(($) => $.nav.inspect)}>
+        <img src={TAB_ICONS.inspect} alt="" />
+      </button>
+    </div>
+  );
+}
+
 export function SceneOverlay({
   anchors,
+  inspected,
+  onInspect,
+  zoom,
   width,
   height,
   bubbles,
   ref,
 }: {
   anchors: readonly Anchor[];
+  inspected: Inspected | null;
+  /** Phones only; without it there is no Inspect button. */
+  onInspect?: (() => void) | undefined;
+  /** CSS pixels per room pixel. */
+  zoom: number;
   width: number;
   height: number;
   bubbles: ReadonlyMap<string, Bubble[]>;
@@ -48,14 +82,18 @@ export function SceneOverlay({
   // Anchors come in paint order, which changes as people walk. Moving a node restarts its CSS animations (a bar would
   // start over), so the DOM order is fixed, by key, and the paint order is a z-index.
   const placed = anchors.map((a, z) => ({ ...a, z })).sort((a, b) => (a.key < b.key ? -1 : 1));
+  const inspectOver = onInspect ? inspected : null;
+  const overSomeone = placed.some((a) => a.key === inspectOver?.key);
   return (
-    <div ref={world} className="iso-world" style={{ width, height }}>
+    <div ref={world} className="iso-world" style={{ width, height, "--overlay-zoom": zoom } as CSSProperties}>
       <div className="iso-layer iso-badges">
         {placed.map(({ key, x, y, z, width, height, person: o }) => {
           const seat = showNames && o.character ? seats?.[o.id] : undefined;
           const mush = seat !== undefined && roleKey(seat) !== "human";
+          const inspecting = key === inspectOver?.key;
           return (
-            <div key={key} className={`iso-badge-anchor${showNames && o.character ? " named" : ""}${mush ? " with-role" : ""}${o.busy ? " busy" : ""}`} style={{ left: x, top: y, width, height, zIndex: z }} data-walker={o.id}>
+            <div key={key} className={`iso-badge-anchor${inspecting ? " inspecting" : ""}${showNames && o.character ? " named" : ""}${mush ? " with-role" : ""}${o.busy ? " busy" : ""}`} style={{ left: x, top: y, width, height, zIndex: inspecting ? INSPECTED_Z : z }} data-walker={o.id}>
+              {inspecting && onInspect && <InspectButton onInspect={onInspect} />}
               {/* Hidden from screen readers: who is in the room, and their role in all-seeing, is already listed in the panels. */}
               {showNames && o.character && (
                 <div className="overhead-name" aria-hidden="true">
@@ -79,6 +117,15 @@ export function SceneOverlay({
             </div>
           );
         })}
+        {/* Equipment, a door, a body or a drone: nothing else stands over it. */}
+        {inspectOver && onInspect && !overSomeone && (
+          <div
+            className="iso-badge-anchor inspecting"
+            style={{ left: inspectOver.x, top: inspectOver.y, width: inspectOver.width, height: inspectOver.height, zIndex: INSPECTED_Z }}
+          >
+            <InspectButton onInspect={onInspect} />
+          </div>
+        )}
       </div>
     </div>
   );

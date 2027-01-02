@@ -96,13 +96,7 @@
     }
   },
   "peek": {
-    "doorTo": "Door to {{room}}",
-    "noAccess": "No access",
-    "selection": "Selection",
-    "selectionOf": "Selection: {{name}}",
-    "more": "More",
-    "moreHidden_one": "More, {{count}} action not shown",
-    "moreHidden_other": "More, {{count}} actions not shown"
+    "doorTo": "Door to {{room}}"
   },
   "stat": {
     "ap": "AP",

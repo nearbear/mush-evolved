@@ -90,7 +90,7 @@ export interface RoomCamera {
 /** What is selected or open, highlighted in the room. */
 export interface RoomSelection {
   target: Target | null;
-  /** The door whose target is shown in the peek bar, if any. */
+  /** The selected door, by where it leads, if any. */
   door: RoomId | null;
   /** Whether the inventory overlay is currently open (highlights the room's shelf/locker). */
   inventoryOpen?: boolean;
@@ -108,10 +108,12 @@ export interface RoomHandlers {
   /** A turret's chair was clicked: accesses that turret, as its Access button does. False if you can't: you then just sit. */
   sitAtTurret?: (equipment: string) => boolean;
   select: (target: Target) => void;
-  /** Bare floor was tapped: drop the selection (and any peeked door). */
+  /** Bare floor was tapped: drop the selection (a door too). */
   clear: () => void;
   /** A single click or tap on any door, reachable or not. */
   doorTap: (to: RoomId) => void;
+  /** Phones: the button over whatever is selected opens the Inspect panel. Without it, there is no button. */
+  inspect?: (() => void) | undefined;
   /** The room's shelf/locker was clicked: open the inventory overlay. */
   openInventory?: () => void;
   /** One zoom step in (1) or out (-1), from the + and - keys while the room view has focus. */

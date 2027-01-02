@@ -1,6 +1,6 @@
 // A sack button in the room view's lower-right corner that opens your inventory and the room's items
 // over the isometric scene (the same InventoryPanel the old self panel used to hold). It stays open while you
-// take and drop (from the panel or the peek bar), and closes on the button, the panel's ×, Escape, or a press
+// take and drop (from the panel or Inspect), and closes on the button, the panel's ×, Escape, or a press
 // elsewhere in the room view. GameView owns whether it is open (useRoomFocus).
 // Open, the panel spans the room view's width in the band between your ID card and the bottom row of buttons, over the
 // minimap's card and the zoom buttons (owner, 2026-11-27), on both layouts; RoomOverlay (useBand) measures that band.
@@ -15,10 +15,6 @@ import { InventoryPanel } from "./InventoryPanel.tsx";
 import { RoomOverlay } from "./RoomOverlay.tsx";
 import { sameTarget } from "./targets.ts";
 import { sameViewExceptSpots } from "./viewCompare.ts";
-
-/** The peek bar's Take and Drop (ActionButton tags each button with its action): the panel stays open for them, so you can
- * keep moving items. */
-const KEEP_OPEN = '.peek-bar [data-action="take"], .peek-bar [data-action="drop"]';
 
 export const InventoryOverlay = memo(function InventoryOverlay({
   view,
@@ -46,7 +42,6 @@ export const InventoryOverlay = memo(function InventoryOverlay({
       label={t(($) => $.inventory.button)}
       open={open}
       onOpenChange={onOpenChange}
-      keepOpen={KEEP_OPEN}
       panel={(closePanel) => (
         <InventoryPanel view={view} selected={selected} onAction={onAction} onSelect={onSelect} onClose={closePanel} observer={observer} />
       )}

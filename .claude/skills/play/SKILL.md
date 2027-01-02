@@ -57,13 +57,13 @@ Phone (every phone step also fails if the page scrolls sideways):
 | File | State |
 |---|---|
 | `m01-room.png` | Room panel after joining; bottom nav shown, ship map absent |
-| `m02-peek-person.png` | Peek bar on another crew member (skipped if nobody else is in the room) |
-| `m03-peek-examine.png` | Equipment examined from the peek bar, then the iTrackie room log |
+| `m02-select-person.png` | Another crew member selected, with the Inspect button over them (skipped if nobody else is in the room) |
+| `m03-examine.png` | Equipment examined on the Inspect tab, then the iTrackie room log |
 | `m04-chat-focused.png` | Global chat sent with the input still focused; the nav must be hidden |
 | `m05-inventory.png` | Inventory overlay over the room after a take (or drop) |
 | `m05c-resources.png` | The nameplate's "…" open, showing your other resources past the first two |
 | `m05b-ship.png` | Ship card (resources and titles) open from the ship button, room view's lower left |
-| `m06-door-go.png` | After tapping a door and pressing Go in the peek bar |
+| `m06-door-go.png` | After double tapping a door |
 | `m07-wide-room.png` | A room wider than the phone: scrolls sideways at 1x with you in view (walks up to 6 doors to find one; skipped if none) |
 | `m08-landscape.png` | The phone rotated (740x360 by default); the top bar must be one row |
 
@@ -84,7 +84,7 @@ Phone screenshots (mobile is first-class, see CLAUDE.md rule 7):
 - Top bar visible in every shot: two rows in portrait (name, role, buttons; then AP/MP and HP/morale side by side), one row in landscape. Long names cut off with an ellipsis, not wrapping. The stats row is tuned to fit 360px (about 10px to spare): adding anything to it needs a 360px check.
 - Bottom nav visible (except while typing), with the active panel highlighted; nothing hidden under it or the notch.
 - Iso room never below 1x: pixels crisp, doors big enough to tap. Wide rooms scroll sideways, not squeezed.
-- Peek bar shows the right name and only legal actions; Go appears only for reachable doors.
+- The Inspect button stands over what is selected, and Inspect shows only its legal actions; a second tap on a reachable door goes through.
 - Touch targets look about 32px tall or more; no hover-only information.
 
 **What headless can't check:** the on-screen keyboard. iOS Safari doesn't shrink the page for it, so after a layout change near the chat input, ask the user to check it on a real phone (`npm run dev -w web -- --host`, then open the LAN address) and say it's unverified until they do.

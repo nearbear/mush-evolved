@@ -28,7 +28,7 @@ export type SpawnBot = (character?: CharacterId) => void;
 const CREW = [...CHARACTERS].sort((a, b) => a.given.localeCompare(b.given));
 
 /**
- * The Open button (in the Inspect panel's actions and the phone's peek bar) and the window it opens. Opening is
+ * The Open button (in the Inspect panel's actions) and the window it opens. Opening is
  * single-click, like a document's Read: it spends nothing.
  */
 export function SuperkubeOpener({ view, onKube, onSpawnBot }: { view: PlayerView; onKube: SendKube; onSpawnBot?: SpawnBot | undefined }) {

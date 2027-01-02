@@ -39,7 +39,6 @@ import { InventoryOverlay } from "./InventoryOverlay.tsx";
 import { ITrackie } from "./ITrackie.tsx";
 import { LaunchDialog } from "./LaunchDialog.tsx";
 import { NotesOverlay } from "./NotesOverlay.tsx";
-import { PeekBar } from "./PeekBar.tsx";
 import { RoomList } from "./RoomList.tsx";
 import { SelfHud } from "./SelfHud.tsx";
 import { ShipOverlay } from "./ShipOverlay.tsx";
@@ -192,7 +191,6 @@ describe("HUD components skip re-renders on room-only updates (#785)", () => {
         <TipCard view={view} />
         <ZoomControls zoom={1} onZoom={noopVoid} />
         <BottomNav panel="room" onChange={noopVoid} view={view} />
-        <PeekBar view={view} target={target} reachable={reachable} onAction={noop} onMove={noopVoid} onMore={noopVoid} />
         <TerminalDialog terminal={null} view={view} onAction={noopVoid} onClose={noopVoid} />
         <LaunchDialog action={null} view={view} onSend={noopVoid} onCancel={noopVoid} />
         <Acknowledgements view={view} />
@@ -230,7 +228,7 @@ describe("HUD components skip re-renders on room-only updates (#785)", () => {
 
     expect(tSpy).not.toHaveBeenCalled();
 
-    // 3. A real stat change DOES re-render SelfHud / InspectPanel / PeekBar / TipCard.
+    // 3. A real stat change DOES re-render SelfHud / InspectPanel / TipCard.
     const v3 = nextView(v2, (v) => {
       v.you.ap = Math.max(0, v.you.ap - 1);
     });

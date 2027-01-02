@@ -1,9 +1,9 @@
 // The items stored in your room (left) and your inventory slots (right), as square icon tiles; the
-// full name is a tooltip (and the peek bar on touch), and only skill books carry a label, their
+// full name is a tooltip, and only skill books carry a label, their
 // skill. Drag a tile between the two zones to take or drop it; the zones light up only when the server listed that action as legal.
 // A mouse drags with native drag and drop; touch (where that is unreliable) drags with pointer events: a sideways
 // swipe from a tile drags it (a vertical one still scrolls the zone). Tapping a tile selects it (outlined), and its
-// Take/Drop is then on the Inspect panel and the peek bar; tapping it again, or the panel's background, deselects it.
+// Take/Drop is then on the Inspect panel; tapping it again, or the panel's background, deselects it.
 // On touch, which has no hover, the selected tile also shows the tooltip a mouse gets on hover. Shift-click on a tile takes or drops it directly.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

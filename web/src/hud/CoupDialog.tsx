@@ -1,5 +1,5 @@
 // Title-picker confirmation dialog for Politician's Coup (`coup`). Collapses the server's per-title
-// `coup` options on NERON's Core into a single button in InspectPanel / PeekBar, then asks which
+// `coup` options on NERON's Core into a single button in InspectPanel, then asks which
 // title to target using ConfirmPanel.
 
 import type { Action, ActionOption, PlayerView } from "@mush2/shared";

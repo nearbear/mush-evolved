@@ -72,7 +72,7 @@ describe("useBackButton", () => {
       rerender();
     };
     function Harness() {
-      useBackButton("room", { room: state.levels > 0 ? step : null, inspect: null }, true);
+      useBackButton("room", { room: state.levels > 0 ? step : null, inspect: null }, true, () => {});
       return null;
     }
     const r = render(<Harness />);
@@ -167,6 +167,14 @@ describe("the phone's back button in the game", () => {
     await userEvent.click(within(document.querySelector<HTMLElement>(".bottom-nav")!).getByRole("button", { name }));
     await settle();
   };
+  const shownTab = () => document.querySelector(".bottom-nav [aria-current=page]")!.textContent;
+  /** Nothing left to back out of on this tab: back goes to the Room tab, where it is the browser's again. */
+  const goesHome = async () => {
+    expect(at()).toBe("game+");
+    await back();
+    expect(shownTab()).toMatch(/Room/);
+    expect(at()).toBe("game");
+  };
   const inventoryToggle = () => document.querySelector<HTMLElement>(".inventory-overlay .inventory-toggle")!;
   const inspected = () => document.querySelector(".inspect-head-name strong")!.textContent;
   const deselectButton = () => document.querySelector(".inspect .dialog-header-close");
@@ -192,23 +200,23 @@ describe("the phone's back button in the game", () => {
     expect(at()).toBe("game");
   });
 
-  it("deselects on Inspect, staying there", async () => {
+  it("deselects on Inspect, then goes to the Room tab", async () => {
     await game();
     const you = inspected();
     await pickBlaster();
     await nav(/Inspect/);
     await back();
     expect(inspected()).toBe(you);
-    expect(at()).toBe("game");
-    expect(within(document.querySelector<HTMLElement>(".bottom-nav")!).getByRole("button", { name: /Inspect/ }).getAttribute("aria-current")).toBe("page");
+    expect(shownTab()).toMatch(/Inspect/);
+    await goesHome();
   });
 
-  it("goes from a thread restored on reload to the list, only while it is on screen", async () => {
+  it("goes from a thread restored on reload to the list, then to the Room tab", async () => {
     saveThreadsTab({ kind: "thread", id: "th-1", by: BASE.you.id, cycle: 1 });
     await game();
     expect(at()).toBe("game");
     await nav(/iTrackie/);
-    expect(at()).toBe("game"); // the Room tab
+    expect(at()).toBe("game+"); // to the Room tab
     await userEvent.click(screen.getByRole("tab", { name: /^Threads/ }));
     await settle();
     expect(at()).toBe("game+");
@@ -218,7 +226,7 @@ describe("the phone's back button in the game", () => {
     await back();
     expect(loadThreadsTab()).toBeNull();
     expect(screen.getByRole("tab", { name: /^Threads/ }).getAttribute("aria-selected")).toBe("true");
-    expect(at()).toBe("game");
+    await goesHome();
   });
 
   it("goes from a channel's plan to its messages, then to the channel list", async () => {
@@ -245,7 +253,7 @@ describe("the phone's back button in the game", () => {
     expect([title(), at()]).toEqual(["Den", "game+"]);
     await back();
     expect(title()).toMatch(/Private/);
-    expect(at()).toBe("game");
+    await goesHome();
   });
 
   it("goes from a private channel to the list", async () => {
@@ -257,7 +265,7 @@ describe("the phone's back button in the game", () => {
     expect(at()).toBe("game+");
     await back();
     expect(document.querySelector(".tabbed-title")!.textContent).toMatch(/Private/);
-    expect(at()).toBe("game");
+    await goesHome();
   });
 
   it("does nothing on desktop", async () => {

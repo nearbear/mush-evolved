@@ -26,7 +26,6 @@ import { TurretCockpit } from "./hud/TurretCockpit.tsx";
 import { IcarusPanel } from "./hud/IcarusPanel.tsx";
 import { LostPanel } from "./hud/LostPanel.tsx";
 import { SpacePanel } from "./hud/SpacePanel.tsx";
-import { PeekBar } from "./hud/PeekBar.tsx";
 import { TerminalDialog } from "./hud/TerminalDialog.tsx";
 import { EndScreen } from "./hud/EndScreen.tsx";
 import { Acknowledgements } from "./hud/Acknowledgements.tsx";
@@ -286,9 +285,8 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   // biome-ignore lint/correctness/useExhaustiveDependencies: `focusActions` is a trigger, read from the DOM once the selection has rendered.
   useEffect(() => {
     if (!focusActions) return;
-    const usePeek = mobile && !observer;
-    const panel = document.querySelector<HTMLElement>(usePeek ? ".peek-bar" : ".inspect");
-    const first = panel?.querySelector<HTMLElement>(usePeek ? ".peek-actions button:not([inert])" : ".inspect-actions button");
+    const panel = document.querySelector<HTMLElement>(".inspect");
+    const first = panel?.querySelector<HTMLElement>(".inspect-actions button");
     (first ?? panel)?.focus();
   }, [focusActions]);
   const body = view.you.id;
@@ -301,7 +299,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   // Desktop: clicking anywhere outside the inspect panel resets it to yourself. This runs on the document's
   // click, after React's handlers, so a click that selects something (person, item, equipment, door) sets
   // `selectedByThisClick` and is left alone. Resetting earlier, on pointerdown, flashed the portrait first.
-  // Not on a phone: there the peek bar's "More" sits outside the panel and needs the selection kept.
+  // Not on a phone: there the Inspect button over the selection sits outside the panel and needs the selection kept.
   const selectedByThisClick = useRef(false);
   const markSelected = () => {
     selectedByThisClick.current = true;
@@ -388,7 +386,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   // Out in space after ejecting (#390): a panel of its own, laid out like being lost.
   const inSpace = !observer && isSpacePlace(you.room);
   const inIcarus = !observer && (view.expedition?.report !== undefined || you.boardedIcarus === true);
-  // In the Icarus (docked or away) or lost on a planet: its panel takes the whole room view (no ID card, minimap or mobile peek bar).
+  // In the Icarus (docked or away) or lost on a planet: its panel takes the whole room view (no ID card or minimap).
   const inExpeditionScreen = inIcarus || isLost || inSpace;
   /** The room view shows your room's scene (not death, the patrol cockpit, a lost place or Icarus), so it gets the name plate. */
   const leaveIcarus = inIcarus ? view.actions.find((o) => o.action.type === "leave_icarus") : undefined;
@@ -434,6 +432,12 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     }
     select({ kind: "door", id: doorId(seenRoom, to) });
     if (observer && mobile) showPanel("inspect");
+    if (!mobile) return;
+    // Phones: a second tap goes through (touch has no reliable dblclick).
+    const last = doorPress.current;
+    const again = last?.to === to && performance.now() - last.at < DOUBLE_PRESS_MS;
+    doorPress.current = again ? null : { to, at: performance.now(), inspect: null };
+    if (again && seenReachable.has(to)) void move(to);
   };
   // Fall back to yourself when nothing is selected or the selection is gone (left the room, item moved away).
   const inSeen = selected ? resolveTarget(seen, selected, selfless) : null;
@@ -594,7 +598,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   );
   const roomListSelectStable = useStable((t: Target) => {
     select(t);
-    if (observer && mobile) showPanel("inspect");
+    if (mobile) showPanel("inspect");
     setFocusActions((n) => n + 1);
   });
   const inspectSelfStable = useStable(() => select({ kind: "player", id: you.id }));
@@ -618,7 +622,8 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   /** At a turret: it takes over the room view (TurretCockpit.tsx) instead of opening a window. */
   const turret = terminal?.type === "TURRET_COMMAND" && view.hunters.turrets ? terminal : null;
 
-  // The phone's back button (#847): one level up on the panel on screen, never something that isn't showing.
+  // The phone's back button (#847): one level up on the panel on screen, never something that isn't showing. With nothing left to
+  // back out of on Inspect or the iTrackie, it goes to the Room tab.
   const deselect = hasSelection && (observer || !sameTarget(target, { kind: "player", id: you.id })) ? () => setSelected(null) : null;
   const overlayShown =
     focus === "inventory" ? observer || you.alive
@@ -631,7 +636,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   const reportBackStep = useBackButton(mobile && !comatose ? panel : null, {
     room: endShown ? null : overlayShown ? closeFocused : selectionShown ? deselect : null,
     inspect: deselect,
-  }, mobile);
+  }, mobile, () => showPanel("room"));
 
   return (
     <GameTransportProvider value={gameTransport}>
@@ -775,13 +780,14 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                 camera={{ zoom, pan, fogDepth }}
                 selection={{ target: selectedOrNull, door: selectedDoor, inventoryOpen: focus === "inventory" }}
                 on={{
-                  // A replay counts a door's two taps in tapDoor instead, so the dblclick after them doesn't switch twice.
-                  move: onWatchRoom || camera ? ignoreMove : move,
+                  // A replay and a phone count a door's two taps in tapDoor instead, so the dblclick after them doesn't switch twice.
+                  move: onWatchRoom || camera || mobile ? ignoreMove : move,
                   walk: selfless || readOnly || watching ? undefined : (cell, sitting, behind, facing, crowded) => post({ type: "walk", x: cell.x, y: cell.y, sitting, ...(behind && { behind }), ...(facing && { facing }), ...(crowded && { crowded }) }),
                   sitAtTurret,
                   select: toggleSelect,
                   clear: () => select(null),
                   doorTap: tapDoor,
+                  inspect: mobile && !observer ? openInspectPanel : undefined,
                   openInventory: () => openChange.inventory(true),
                   zoomStep: (dir) => setZoom(stepZoom(zoom, dir) ?? zoom),
                   pan: setPan,
@@ -893,8 +899,6 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                 />
               </div>
             )}
-            {/* Phones: over the bottom of the room view; the corners' overlays sit above it (--peek-clear, responsive.css).
-                Hidden in the Icarus, while lost, and in a patrol ship's cockpit (it would cover the land button). */}
             {endShown ? (
               // Over the room view, which stays mounted underneath (the scene keeps its state).
               <EndScreen
@@ -913,21 +917,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                   {t(($) => $.settings.leaveShip.button)}
                 </button>
               </div>
-            ) : !observer && mobile && panel === "room" && you.alive && !inExpeditionScreen && !inCockpit && !turret && (
-              <PeekBar
-                view={onCamera ? seen : view}
-                target={target}
-                reachable={seenReachable}
-                onAction={actStable}
-                onMove={moveStable}
-                onMore={openInspectPanel}
-                onKube={kube}
-                onSpawnBot={spawnBot}
-                onRenameItem={watching || onCamera ? undefined : renameItemStable}
-                onAnnounce={readOnly || watching ? undefined : announceStable}
-                minigameHandlers={readOnly || watching ? undefined : minigameHandlers}
-              />
-            )}
+            ) : null}
           </div>
         </ThreePanel>
       )}

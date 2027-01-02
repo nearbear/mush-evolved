@@ -2,7 +2,7 @@
 // instead of leaving the game.
 //
 // - Each bottom-nav panel reports its next step up, or null (GameView the room's and Inspect's, the iTrackie its own).
-//   Only the panel on screen counts.
+//   Only the panel on screen counts. Inspect and the iTrackie, with no step of their own, go to the Room tab (`home`).
 // - An open dialog comes before every panel (#848): `useDialogBack` puts its step on one shared stack, and a back press
 //   runs the top one only. The shared frames (FramedDialog, PopPanel, TerminalDialog) register themselves; a screen
 //   inside a dialog with its own Back button registers that above its dialog's.
@@ -95,11 +95,16 @@ function createBackButton() {
   const steps: Record<MobilePanel, BackStep> = { inspect: null, room: null, itrackie: null };
   let panel: MobilePanel | null = null;
   let dialogs = false;
+  let home: () => void = () => {};
   let held = onBackEntry();
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The game's own path: once something navigated away, the history is no longer ours to touch. */
   const path = location.pathname;
-  const step = () => (dialogs ? topDialogStep() : null) ?? (panel ? steps[panel] : null);
+  const panelStep = (): BackStep => {
+    if (!panel) return null;
+    return steps[panel] ?? (panel === "room" ? null : home);
+  };
+  const step = () => (dialogs ? topDialogStep() : null) ?? panelStep();
 
   const sync = () => {
     timer = undefined;
@@ -137,9 +142,10 @@ function createBackButton() {
 
   return {
     report,
-    /** The panel on screen, or null for none, and whether open dialogs count (not on desktop). */
-    show: (next: MobilePanel | null, withDialogs: boolean) => {
+    /** The panel on screen, or null for none, and whether open dialogs count (not on desktop), and how to go to the Room tab. */
+    show: (next: MobilePanel | null, withDialogs: boolean, goHome: () => void) => {
       panel = next;
+      home = goHome;
       dialogs = withDialogs;
       schedule();
     },
@@ -160,15 +166,16 @@ function createBackButton() {
 /**
  * Owns the back entry for one game screen. `panel` is the one on screen, or null when none has a step (a coma, desktop).
  * `phone`: the phone layout, where an open dialog takes the press first; otherwise back is the browser's own.
+ * `goHome` shows the Room tab.
  */
-export function useBackButton(panel: MobilePanel | null, steps: { room: BackStep; inspect: BackStep }, phone: boolean): ReportBackStep {
+export function useBackButton(panel: MobilePanel | null, steps: { room: BackStep; inspect: BackStep }, phone: boolean, goHome: () => void): ReportBackStep {
   const [button] = useState(createBackButton);
   useEffect(() => button.start(), [button]);
   // Every render: the steps close over the current state, and the entry may need its mark back.
   useEffect(() => {
     button.report("room", steps.room);
     button.report("inspect", steps.inspect);
-    button.show(panel, phone);
+    button.show(panel, phone, goHome);
   });
   return button.report;
 }

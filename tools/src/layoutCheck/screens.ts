@@ -50,8 +50,8 @@ const terminal = (name: string, seat: Seat = "human"): Screen => ({
   seat,
   open: async (page, size) => {
     await selectInRoom(page, "equipment", name);
-    const actions = page.locator(size === "phone" ? ".peek-actions" : ".inspect-actions");
-    await actions.getByRole("button", { name: /^Access/ }).click({ clickCount: 2 }); // actions take a double press
+    await panel(page, size, "Inspect");
+    await page.locator(".inspect-actions").getByRole("button", { name: /^Access/ }).click({ clickCount: 2 }); // actions take a double press
     await page.locator(".terminal-popup").waitFor();
   },
 });
@@ -85,7 +85,8 @@ const minigame = (seat: Seat): Screen => ({
   open: async (page, size) => {
     await page.locator(".inventory-overlay .inventory-toggle").click();
     await page.locator('.inventory-popup [data-zone="inventory"]').getByRole("button", { name: /iTrackie/ }).first().click();
-    await page.locator(size === "phone" ? ".peek-actions" : ".inspect-actions").getByRole("button", { name: "Open minigame" }).click();
+    await panel(page, size, "Inspect");
+    await page.locator(".inspect-actions").getByRole("button", { name: "Open minigame" }).click();
     await page.locator(".minigame-dialog").waitFor();
   },
 });

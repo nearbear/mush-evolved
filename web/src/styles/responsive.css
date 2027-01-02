@@ -73,22 +73,20 @@
 }
 
 /* Phone layout bits that exist in the DOM on desktop too. */
-.bottom-nav,
-.peek-bar {
+.bottom-nav {
   display: none;
 }
 
 /*
  * Dead in multiplayer with the ship still flying (#748): a full-width Leave ship button along the bottom of the room
- * view on both layouts, styled as the phone's peek bar (whose place it takes there). The corner overlays stand on it
- * through --peek-clear, as they do on the peek bar.
+ * view on both layouts. What stands at the room view's foot stands on it, through --foot-row.
  */
 .room-view > .leave-ship-row {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 5; /* over the inventory popup (3) and the ship card (4), as the peek bar is */
+  z-index: 5; /* over the inventory popup (3) and the ship card (4) */
   display: flex;
   padding: var(--space-2);
   background: var(--panel-glass);
@@ -103,13 +101,13 @@
   min-width: 0;
 }
 .room-view:has(> .leave-ship-row) {
-  --peek-clear: calc(2.5rem + 2 * var(--space-2) + 1px); /* button.big, its padding and the divider */
+  --foot-row: calc(2.5rem + 2 * var(--space-2) + 1px); /* button.big, its padding and the divider */
 }
 
 /*
  * Phone layout. Keep the breakpoint in sync with MOBILE_QUERY in useMobile.ts.
  * The top bar always shows; one panel at a time below it (data-panel on
- * .three-panel picks which), then the peek bar and the bottom nav.
+ * .three-panel picks which), then the bottom nav.
  */
 @media (max-width: 1023px) {
   /* Terminal and modal tabs (tabs.css's .terminal-tab), tighter so more rows fit without scrolling. */
@@ -220,98 +218,6 @@
     --cell: var(--minimap-cell-phone-expanded);
   }
 
-  .peek-bar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    background: var(--panel-fill);
-  }
-  /*
-   * In the game it is the bottom of the room view's panel (GameView), over the scene's bottom edge (the scene has no
-   * frame), ruled off from it by its own line and inner glow, and translucent so the room shows through. The overlays in
-   * the room's bottom corners (the location plate, the sack, the ship button, the tip card) stand on it: --peek-clear is
-   * its height, one 2rem (32px at 100%) row of buttons, its padding and the divider.
-   */
-  .room-view > .peek-bar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5; /* over the inventory popup (3) and the ship card (4), which stand on it anyway */
-    background: var(--panel-glass);
-    border-top: 1px solid var(--chrome-line);
-    box-shadow:
-      inset 0 1px 0 rgb(57 101 251 / 0.6),
-      inset 0 0 12px 2px rgb(57 101 251 / 0.45),
-      0 -2px 6px rgb(60 110 255 / 0.35);
-  }
-  .room-view:has(> .peek-bar) {
-    --peek-clear: calc(2rem + 2 * var(--space-2) + 1px);
-  }
-  /* No name (the selection is outlined in the room): only the AI tag, the broken icon, or why a door can't be used. */
-  .peek-note {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    max-width: 8rem;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .peek-note .peek-broken {
-    width: 1.5rem;
-    height: 1.5rem;
-    image-rendering: pixelated;
-  }
-  .peek-note .sub {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /*
-   * One row of actions: the ones that don't fit wrap onto a second row that is clipped away
-   * (PeekBar makes them inert; More opens them all in Inspect). The row gap keeps the wrapped
-   * row clear of the clip margin, which is only there so focus rings aren't cut off.
-   */
-  .peek-actions {
-    flex: 1 1 0;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: var(--space-2);
-    min-width: 0;
-    height: 2rem;
-    overflow: clip;
-    overflow-clip-margin: 0.25rem;
-  }
-  .peek-bar button {
-    flex: none;
-    height: 2rem;
-    margin: 0;
-  }
-  /* How many actions the row clipped: the --badge blue, informational. Count is in the label. */
-  /* More: a regular icon button (styles/buttons.css) with the Inspect tab's icon. */
-  .peek-more {
-    position: relative;
-  }
-  .peek-more-badge {
-    position: absolute;
-    top: -0.375rem;
-    right: -0.375rem;
-    min-width: 0.875rem;
-    padding: 0 0.1875rem;
-    border-radius: 0.4375rem;
-    background: var(--tint-info);
-    border: 1px solid var(--terminal-rule);
-    color: #000;
-    font-size: 0.625rem;
-    font-weight: bold;
-    line-height: 0.875rem;
-    text-align: center;
-    pointer-events: none;
-  }
-
   /* As tall as the top bar's strip (top-bar.css): a 2.5rem row with 4px above and below, the rim counted in the top. */
   .bottom-nav {
     flex: none;
@@ -331,7 +237,7 @@
 
   /* Typing: give the feed and the input everything above the keyboard. Only while the keyboard is up
      (data-keyboard, useKeyboardOverRoom): closing it leaves the field focused, and the nav has to come back. */
-  main.game[data-keyboard]:has(.chat-input :is(input, textarea):focus) :is(.bottom-nav, .peek-bar) {
+  main.game[data-keyboard]:has(.chat-input :is(input, textarea):focus) .bottom-nav {
     display: none;
   }
 

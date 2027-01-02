@@ -34,7 +34,7 @@ import { companionOf, followerOf, leaderOf, steer } from "./party.ts";
 import { doorWays, standingClaims, walkGoals, type DoorTrip, type Leaver } from "./walkGoals.ts";
 import type { RoomViewProps } from "./roomViewProps.ts";
 import { chairAt, seatFor } from "./seats.ts";
-import { SceneOverlay, type Anchor } from "./SceneOverlay.tsx";
+import { SceneOverlay, type Anchor, type Inspected } from "./SceneOverlay.tsx";
 import { LogPopLayer, type PopStack } from "./LogPopLayer.tsx";
 import { sourceKey, type LogPop, type PopSource } from "../scene/logPops.ts";
 import { cssZoom } from "./devicePixels.ts";
@@ -163,7 +163,7 @@ export function IsoRoom({ layout, titleId, snap = false, room: roomView, ship, y
   const { reachable, actingOn, sentCount, atTerminal = false, teleport, refusedWalk = null } = you;
   const { zoom: zoomLevel, pan = null, fogDepth } = camera;
   const { target: selected, door: selectedDoor, inventoryOpen = false } = selection;
-  const { move: onMove, walk: onWalk, sitAtTurret: onSitAtTurret, select: onSelect, clear: onClear, doorTap: onDoorTap, openInventory: onOpenInventory, zoomStep: onZoomStep, pan: onPan } = on;
+  const { move: onMove, walk: onWalk, sitAtTurret: onSitAtTurret, select: onSelect, clear: onClear, doorTap: onDoorTap, inspect: onInspect, openInventory: onOpenInventory, zoomStep: onZoomStep, pan: onPan } = on;
   const names = useNames();
   const { t } = useTranslation();
   // The CSS scale that puts each art pixel on whole device pixels (#696); everything below works in CSS pixels.
@@ -733,6 +733,18 @@ export function IsoRoom({ layout, titleId, snap = false, room: roomView, ship, y
     const actors = [...(kind === "person" ? [id] : []), ...(body !== undefined ? [CORPSE_PREFIX + body] : []), ...(kind === "hostile" ? [HOSTILE_PREFIX + id] : []), ...(kind === "drone" ? [DRONE_PREFIX + id] : [])];
     return sprites.find((s) => s.kind === "actor" && actors.includes(s.key.slice(2)));
   };
+  /** The sprite of what is selected, for the Inspect button over it. None for something you carry. */
+  const selectedSprite = (): PlacedSprite | undefined => {
+    if (!selected) return undefined;
+    if (selected.kind === "player") return spriteOf({ kind: "person", id: selected.id });
+    if (selected.kind === "item") return sprites.find((s) => corpseOf(s, corpses)?.id === selected.id || droneOf(s, drones)?.id === selected.id);
+    if (selected.kind !== "door") return spriteOf({ kind: selected.kind, id: selected.id });
+    // A front-edge door isn't drawn here once the room behind it is: its own door back is.
+    const here = sprites.find((s) => s.door?.target === selectedDoor);
+    return here ?? neighborSprites.find((s) => s.room === selectedDoor && s.door?.target === room);
+  };
+  const overSprite = onInspect && !leaving ? selectedSprite() : undefined;
+  const inspected: Inspected | null = overSprite ? { key: overSprite.key, ...popBox(overSprite, box) } : null;
   const popStacks: PopStack[] = [];
   for (const pop of logPops) {
     const sprite = pop.source ? spriteOf(pop.source) : undefined;
@@ -996,7 +1008,7 @@ export function IsoRoom({ layout, titleId, snap = false, room: roomView, ship, y
             <Renderer scene={drawn} ref={attachRenderer} />
           </Suspense>
           {/* Status badges and speech bubbles above the scene, so no sprite or wall can ever cover them. */}
-          <SceneOverlay anchors={anchors} width={drawn.width} height={drawn.height} bubbles={bubbles} ref={overlayRef} />
+          <SceneOverlay anchors={anchors} inspected={inspected} onInspect={onInspect} zoom={zoom} width={drawn.width} height={drawn.height} bubbles={bubbles} ref={overlayRef} />
           </div>
           <LogPopLayer stacks={popStacks} panel={panel} zoom={zoom} ref={popsRef} />
         </div>

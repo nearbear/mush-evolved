@@ -98,7 +98,7 @@ body:has(.site-nav-sidebar):not(:has(.pod))::before {
   z-index: -1;
   background: url("../../../Mush/www/img/design/bg.jpg") center top / cover no-repeat;
 }
-/* The lobby's sidebar is translucent over its art, as the game's peek bar is over the room. */
+/* The lobby's sidebar is translucent over its art. */
 body:has(.pod) .site-nav-sidebar {
   background: var(--panel-glass);
 }

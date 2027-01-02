@@ -209,10 +209,9 @@ describe("GameView observer mode (#652)", () => {
     const { container, rerender } = render(
       <GameView view={view} onLeave={() => {}} replayHud={replayHud} observer />,
     );
-    // No self HUD, no notes overlay, no peek bar.
+    // No self HUD, no notes overlay.
     expect(container.querySelector(".self-hud")).toBeNull();
     expect(container.querySelector(".notes-overlay")).toBeNull();
-    expect(container.querySelector(".peek-bar")).toBeNull();
     // Left panel starts as RoomOccupants.
     expect(container.querySelector(".room-occupants")).not.toBeNull();
 

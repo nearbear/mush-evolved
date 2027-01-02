@@ -96,7 +96,7 @@ describe("watching a ship", () => {
     says(socket, status("watching"), full());
     expect(container.querySelector("main.game")).not.toBeNull();
     expect(screen.getByText(LATE)).toBeTruthy();
-    for (const gone of [".chat-input", ".self-hud", ".notes-overlay", ".peek-bar", ".inspect-actions button"]) expect(container.querySelector(gone), gone).toBeNull();
+    for (const gone of [".chat-input", ".self-hud", ".notes-overlay", ".inspect-actions button"]) expect(container.querySelector(gone), gone).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("tab", { name: /Search|Private/ })).toBeNull();
     expect(socket.sent).toEqual([]);

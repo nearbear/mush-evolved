@@ -1,5 +1,5 @@
 // Room-picker confirmation dialog for Throw Out (`throw_out`). Collapses the server's per-room
-// `throw_out` options into a single button in InspectPanel / PeekBar, then asks which adjacent
+// `throw_out` options into a single button in InspectPanel, then asks which adjacent
 // room with an unbroken door to throw the target into using ConfirmPanel.
 
 import type { Action, ActionOption } from "@mush2/shared";

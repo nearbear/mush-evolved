@@ -24,7 +24,7 @@
  */
 .room-corner {
   position: absolute;
-  bottom: calc(0.5rem + var(--peek-clear, 0px));
+  bottom: calc(0.5rem + var(--foot-row, 0px));
   left: 0.5rem;
   z-index: 2; /* under the inventory and notes popups (3), which cover it */
   box-sizing: border-box;
@@ -42,7 +42,7 @@
   color: #fff;
 }
 /* Expanded, the map draws over everything in the room view: the inventory and notes panels (which cover the folded
-   card, InventoryOverlay's useBand), and on phones the ship card and the peek bar (5). */
+   card, InventoryOverlay's useBand), and on phones the ship card. */
 .room-corner:has(> .minimap.expanded) {
   z-index: 6;
 }
@@ -153,6 +153,8 @@
 .iso-badge-anchor {
   /* What the name takes up over the head; everything else over it stacks above that. */
   --name-height: 0px;
+  /* What the Inspect button takes up: the lowest thing over the head, so it never moves and everything else goes above it. */
+  --inspect-height: 0px;
   position: absolute;
   pointer-events: none;
 }
@@ -163,12 +165,29 @@
 .iso-badge-anchor.with-role {
   --name-height: 16px;
 }
+.iso-badge-anchor.inspecting {
+  --inspect-height: calc((2rem + 2px) / var(--overlay-zoom));
+}
+/* Phones: the Inspect button over what is selected (SceneOverlay). 2rem on screen at any zoom: the scene's scale is undone. */
+.overhead-inspect {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: calc(2rem / var(--overlay-zoom));
+  height: calc(2rem / var(--overlay-zoom));
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.overhead-inspect > button {
+  transform: scale(calc(1 / var(--overlay-zoom)));
+  transform-origin: 0 0;
+}
 /* A given name (SceneOverlay), nearest the head. Small, with a dark edge: people on neighbouring cells stand only 8px
    apart vertically or 32px sideways, and their names must stay readable. */
 .overhead-name {
   position: absolute;
   left: 50%;
-  bottom: 100%;
+  bottom: calc(100% + var(--inspect-height));
   font-size: 10px;
   line-height: 11px;
   white-space: nowrap;
@@ -198,7 +217,7 @@
 .status-badges {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--name-height));
+  bottom: calc(100% + var(--name-height) + var(--inspect-height));
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -233,7 +252,7 @@
 .speech-bubbles {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--name-height));
+  bottom: calc(100% + var(--name-height) + var(--inspect-height));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -394,7 +413,7 @@
 .kit-progress.action-bar {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--name-height));
+  bottom: calc(100% + var(--name-height) + var(--inspect-height));
   width: 40px;
   margin-bottom: 2px;
   border-radius: 4px;

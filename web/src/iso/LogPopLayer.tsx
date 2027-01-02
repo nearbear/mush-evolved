@@ -22,7 +22,7 @@ export interface PopStack {
 }
 
 /** The HUD's cards and buttons that always stand over the room view (GameView): lines keep off them. */
-const HUD = [".self-hud-top", ".room-top-right", ".room-top-left", ".room-corner", ".zoom-controls", ".inventory-controls", ".ship-controls", ".tip-card", ".peek-bar"].map((c) => `.room-view > ${c}, .room-view > * > ${c}`).join(", ");
+const HUD = [".self-hud-top", ".room-top-right", ".room-top-left", ".room-corner", ".zoom-controls", ".inventory-controls", ".ship-controls", ".tip-card"].map((c) => `.room-view > ${c}, .room-view > * > ${c}`).join(", ");
 
 /** The bob of the status badges (iso.css `status-bob`), in room pixels. */
 const BOB = 2;

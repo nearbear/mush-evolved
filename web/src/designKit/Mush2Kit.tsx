@@ -10,7 +10,7 @@ import { IconButton } from "../hud/IconButton.tsx";
 import { SelfHudSection, ShipCardSection, TerminalFrameSection } from "./CoreSections.tsx";
 import { EndingsSection, ExpeditionSection, ITrackieSection, PatrolSection, SignalSection, SignalsTabSection, TerminalBodiesSection } from "./GameSections.tsx";
 import { GameScreenSection } from "./GameScreenSection.tsx";
-import { InspectSection, InventorySection, ItemAttrIconsSection, PeekBarSection, RoomCornerSection, ShipOverlaySection, StatusIconsSection, TopBarSection } from "./HudSections.tsx";
+import { InspectSection, InventorySection, ItemAttrIconsSection, RoomCornerSection, ShipOverlaySection, StatusIconsSection, TopBarSection } from "./HudSections.tsx";
 import { AccountSection, CharacterPickerSection } from "./LobbySections.tsx";
 import { IconButtonsSection } from "./IconButtonsSection.tsx";
 import { PrimitivesSection } from "./PrimitivesSection.tsx";
@@ -52,7 +52,6 @@ const GROUPS: [heading: string, pages: Page[]][] = [
       { id: "ship-overlay", label: "Ship card (phone)", Section: ShipOverlaySection, game: true },
       { id: "inventory", label: "Inventory", Section: InventorySection, game: true },
       { id: "room-corners", label: "Queue and tips", Section: RoomCornerSection, game: true },
-      { id: "peek-bar", label: "Peek bar", Section: PeekBarSection, game: true },
       { id: "status-icons", label: "Status icons", Section: StatusIconsSection, game: true },
       { id: "item-attr-icons", label: "Item icons", Section: ItemAttrIconsSection, game: true },
     ],
