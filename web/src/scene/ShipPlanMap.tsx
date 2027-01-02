@@ -11,13 +11,21 @@ import { useNames } from "../i18n/names.ts";
 import { URGENT_EQUIPMENT } from "../hud/alarmEquipment.ts";
 import { GameTip } from "../hud/GameTip.tsx";
 import { MapIcons, type IconRoom, type MapIcon } from "./MapIcons.tsx";
-import { cellsPath, equipmentRuns, runsPath, squareSpots, type MinimapBrokenEquipment, type SquareSpots } from "./plan.ts";
+import { cellsPath, cutPlan, equipmentRuns, MINIMAP_CUT, runsPath, squareSpots, type MinimapBrokenEquipment, type SquareSpots } from "./plan.ts";
 import "../hud/dialogs.css";
 
 export const SHIP_PLAN = planJson as ShipPlan;
-const shapes = SHIP_PLAN.rooms.map((r) => ({ id: r.id, runs: r.runs, d: runsPath(r.runs) }));
-const wallsPath = runsPath(SHIP_PLAN.walls);
-type Shape = (typeof shapes)[number];
+/** The minimap's plan, its largest rooms smaller. */
+export const MINIMAP_PLAN = cutPlan(SHIP_PLAN, MINIMAP_CUT);
+
+/** A plan with its SVG paths. */
+function drawn(plan: ShipPlan) {
+  const shapes = plan.rooms.map((r) => ({ id: r.id, runs: r.runs, d: runsPath(r.runs) }));
+  return { plan, shapes, wallsPath: runsPath(plan.walls) };
+}
+const FULL = drawn(SHIP_PLAN);
+const SMALL = drawn(MINIMAP_PLAN);
+type Shape = (typeof FULL.shapes)[number];
 
 /**
  * `squareSpots` for a room holding `count` people. The plan never changes, so each answer is computed once: the map
@@ -44,8 +52,8 @@ interface Marker {
 
 const isTouch = (e: PointerEvent) => e.pointerType === "touch";
 
-/** Stands the plan on end, its front at the top: (x, y) goes to (height - y, x), as `standing` does for the icons over it. */
-const STANDING = `translate(${SHIP_PLAN.height} 0) rotate(90)`;
+/** Stands the plan on end, its front at the top: (x, y) goes to (height - y, x), as `standing` does for the icons over the full one. */
+const standingTransform = (plan: ShipPlan) => `translate(${plan.height} 0) rotate(90)`;
 const standing = (x: number, y: number) => ({ x: SHIP_PLAN.height - y, y: x });
 
 export function ShipPlanSvg({
@@ -75,7 +83,7 @@ export function ShipPlanSvg({
   unidentified: RoomId[];
   /** iTrackies you can see are away from their owner (#802): drawn with an X badge. */
   invalidMarkers: readonly InvalidMarker[];
-  /** The minimap, too small for icons: people as plain squares, no names, and no iTrackies away from their owner. */
+  /** The minimap, too small for icons: people as plain squares on its own plan (MINIMAP_PLAN), no names, and no iTrackies away from their owner. */
   squares?: boolean;
   reachable?: Set<RoomId>;
   burningRooms?: readonly RoomId[];
@@ -100,13 +108,14 @@ export function ShipPlanSvg({
   const [anchor, setAnchor] = useState<SVGPathElement | null>(null);
   const tipRoom = interactive && anchor ? pointed : null;
 
-  const across = vertical ? SHIP_PLAN.height : SHIP_PLAN.width;
-  const down = vertical ? SHIP_PLAN.width : SHIP_PLAN.height;
+  const { plan, shapes, wallsPath } = squares ? SMALL : FULL;
+  const across = vertical ? plan.height : plan.width;
+  const down = vertical ? plan.width : plan.height;
 
   const personSquares = useMemo(() => {
     if (!squares) return [];
     const rooms = [...people.map((p) => p.room), ...unidentified];
-    return shapes.flatMap((room) => {
+    return SMALL.shapes.flatMap((room) => {
       const count = rooms.filter((r) => r === room.id).length;
       const { size, spots } = squaresFor(room, count);
       return spots.map((at, i) => ({ ...at, size, key: `${room.id}:${i}` }));
@@ -144,7 +153,7 @@ export function ShipPlanSvg({
         style={{ aspectRatio: `${across} / ${down}` }}
         onPointerUp={onPointerUpSvg}
       >
-        <g transform={vertical ? STANDING : undefined}>
+        <g transform={vertical ? standingTransform(plan) : undefined}>
         <path className="minimap-walls" d={wallsPath} />
         {shapes.map((r) => {
           const burning = burningRooms.includes(r.id);
@@ -185,7 +194,7 @@ export function ShipPlanSvg({
             />
           );
         })}
-        {SHIP_PLAN.doors.map((d) => {
+        {plan.doors.map((d) => {
           const broken = brokenDoors.includes(doorId(d.rooms[0], d.rooms[1]));
           return (
             <path
@@ -196,7 +205,7 @@ export function ShipPlanSvg({
           );
         })}
         {brokenEquipment.map((b) => {
-          const runs = equipmentRuns(SHIP_PLAN, b);
+          const runs = equipmentRuns(plan, b);
           if (runs.length === 0) return null;
           return (
             <path

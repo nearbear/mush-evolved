@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import planJson from "@mush2/assets/derived/ship-plan.json";
 import type { CellRun, ShipPlan } from "@mush2/shared";
-import { cellsPath, equipmentRuns, iconSpots, outlinePath, reportedBrokenEquipment, runsPath, squareSpots } from "../../src/scene/plan.ts";
+import { cellsPath, cutPlan, equipmentRuns, iconSpots, MINIMAP_CUT, outlinePath, reportedBrokenEquipment, runsPath, squareSpots } from "../../src/scene/plan.ts";
 
 const plan = planJson as ShipPlan;
 
@@ -118,5 +118,41 @@ describe("equipmentRuns", () => {
     expect(equipmentRuns(plan, { id: "NEXUS_ROOM:SOFA:99", room: "NEXUS_ROOM", equipment: "SOFA" }).length).toBeGreaterThan(0);
     // Off-plan rooms (e.g. patrol ships) return nothing.
     expect(equipmentRuns(plan, { id: "PATROL_SHIP_A_0:PATROL_COMMAND", room: "PATROL_SHIP_A_0", equipment: "PATROL_COMMAND" })).toEqual([]);
+  });
+});
+
+describe("the minimap's plan (MINIMAP_CUT)", () => {
+  const small = cutPlan(plan, MINIMAP_CUT);
+  const cellCount = (runs: CellRun[]) => runs.reduce((sum, [, , n]) => sum + n, 0);
+
+  it("is smaller, and every room keeps space for 16 people, or for as many as it had", () => {
+    expect([small.width, small.height]).toEqual([plan.width - 9, plan.height - 2]);
+    for (const [i, room] of small.rooms.entries()) {
+      const had = squareSpots(plan.rooms[i]!.runs, 16).spots.length;
+      expect(squareSpots(room.runs, 16).spots.length, room.id).toBe(had);
+    }
+  });
+
+  it("keeps every door whole, with its two rooms on either side", () => {
+    for (const [i, door] of small.doors.entries()) {
+      expect(door.cells).toHaveLength(plan.doors[i]!.cells.length);
+      for (const id of door.rooms) {
+        const runs = small.rooms.find((r) => r.id === id)!.runs;
+        const touches = door.cells.some(([x, y]) =>
+          runs.some(([left, row, n]) => (row === y && (left + n === x || left === x + 1)) || (Math.abs(row - y) === 1 && x >= left && x < left + n)),
+        );
+        expect(touches, `${door.rooms.join()} at ${id}`).toBe(true);
+      }
+    }
+  });
+
+  it("keeps equipment inside its room, and nearly whole", () => {
+    for (const [i, equipment] of small.equipment.entries()) {
+      const room = small.rooms.find((r) => r.id === equipment.room)!;
+      const cells = new Set(room.runs.flatMap(([x, y, n]) => Array.from({ length: n }, (_, k) => `${x + k},${y}`)));
+      for (const [x, y, n] of equipment.runs) for (let k = 0; k < n; k++) expect(cells.has(`${x + k},${y}`), equipment.id).toBe(true);
+      const before = cellCount(plan.equipment[i]!.runs);
+      expect(cellCount(equipment.runs), equipment.id).toBeGreaterThanOrEqual(before * 0.75);
+    }
   });
 });

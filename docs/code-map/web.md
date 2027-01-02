@@ -206,7 +206,7 @@ All under `web/src/`. UI rules are in `web/CLAUDE.md`.
 
 ## scene/
 
-- `Minimap.tsx`: `Minimap`, the small ship map in the bottom panel, in a column of its own (`MinimapColumn`), people as squares; pressing it opens `MapOverlay`, the full map in a room view panel. `MapIcons.tsx`: the people on the full map, as images at whole device pixels. `ShipPlanMap.tsx`: the map's SVG and the pointed room's tooltip (one line each for fire, broken equipment and each person), shared with the Superkube's Travel tab. `plan.ts`: their pure helpers.
+- `Minimap.tsx`: `Minimap`, the small ship map in the bottom panel, in a column of its own (`MinimapColumn`), people as squares; pressing it opens `MapOverlay`, the full map in a room view panel. `MapIcons.tsx`: the people on the full map, as images at whole device pixels. `ShipPlanMap.tsx`: the map's SVG and the pointed room's tooltip (one line each for fire, broken equipment and each person), shared with the Superkube's Travel tab. `plan.ts`: their pure helpers, and `MINIMAP_CUT`, the plan's columns and rows the minimap leaves out so its largest rooms are only big enough for 16 people's squares (`cutPlan`; the full map draws the whole plan).
 - `StatusBadges.tsx`: status icons over a character's head.
 - `ActionBar.tsx`: the draining bar over a busy character's head (CSS animation in server time from `serverClock.ts`; paused at the step when the clock is frozen).
 - `useSpeechBubbles.ts`: new global and room chat messages as speech bubbles. A replay's jump clears them (`snap`); its next stop (`landedAt`, from `ReplayPage`) pops only what that step wrote, as `popStep` does.

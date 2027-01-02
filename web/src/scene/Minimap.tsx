@@ -2,7 +2,7 @@
 // with the iTrackies in it as faded markers (their owners may be elsewhere, #802). Doors
 // are marked in the walls. On the full map each person is a small character bust. Without ACTOPI you
 // only know who is in your own room; everyone else is a mush.png icon. A marker you can see is wrong has an X badge. The minimap shows
-// each person as a plain square instead, and no wrong markers.
+// each person as a plain square instead, and no wrong markers, on a plan whose largest rooms are smaller (MINIMAP_CUT in plan.ts).
 //
 // `Minimap` is the one in the bottom panel, in a column of its own (`MinimapColumn`) beside the band and your ID card: the whole plan, as
 // large as the column is tall, lying down on a desktop and stood on end on a phone. Pressing it anywhere opens `MapOverlay`, the whole
@@ -15,7 +15,7 @@
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { DoorId, InvalidMarker, RoomId } from "@mush2/shared";
-import { SHIP_PLAN, ShipPlanSvg, type MinimapPerson } from "./ShipPlanMap.tsx";
+import { MINIMAP_PLAN, ShipPlanSvg, type MinimapPerson } from "./ShipPlanMap.tsx";
 import type { MinimapBrokenEquipment } from "./plan.ts";
 import { TAB_ICONS } from "../art/assets.ts";
 import { DOUBLE_PRESS_MS } from "../hud/DoublePress.tsx";
@@ -92,8 +92,8 @@ function cellToFill(height: number, rows: number): number {
  */
 export function MinimapColumn({ hidden, vertical, children }: { hidden: boolean; vertical: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const columns = vertical ? SHIP_PLAN.height : SHIP_PLAN.width;
-  const rows = vertical ? SHIP_PLAN.width : SHIP_PLAN.height;
+  const columns = vertical ? MINIMAP_PLAN.height : MINIMAP_PLAN.width;
+  const rows = vertical ? MINIMAP_PLAN.width : MINIMAP_PLAN.height;
   useLayoutEffect(() => {
     const column = ref.current;
     const panel = column?.parentElement;

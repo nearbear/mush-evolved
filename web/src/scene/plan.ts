@@ -75,6 +75,80 @@ export function outlinePath(runs: CellRun[]): string {
     .join("");
 }
 
+/** Whole columns and rows of the plan to leave out. */
+export interface PlanLines {
+  columns: readonly number[];
+  rows: readonly number[];
+}
+
+/**
+ * What the minimap leaves out of the plan's largest rooms (Command, the engine room, the bays, the Icarus): they only need space for 16
+ * people's squares (owner, 2027-01-01). A line goes through the whole ship, so these miss every door and every room with no space to spare.
+ */
+export const MINIMAP_CUT: PlanLines = { columns: [4, 5, 6, 81, 84, 92, 93, 94, 95], rows: [2, 43] };
+
+/** `at` moved into `low`..`high`. */
+const within = (at: number, low: number, high: number) => Math.max(low, Math.min(high, at));
+
+/** The plan without the `cut` lines. Equipment is moved, not cut, so a highlight never shrinks to a sliver. */
+export function cutPlan(plan: ShipPlan, cut: PlanLines): ShipPlan {
+  const newX = (x: number) => x - cut.columns.filter((column) => column < x).length;
+  const newY = (y: number) => y - cut.rows.filter((row) => row < y).length;
+  const cutRuns = (runs: readonly CellRun[]): CellRun[] => {
+    const kept = runs.filter(([, y]) => !cut.rows.includes(y));
+    const moved = kept.map(([x, y, n]): CellRun => {
+      const lost = cut.columns.filter((column) => column >= x && column < x + n).length;
+      return [newX(x), newY(y), n - lost];
+    });
+    return moved.filter(([, , n]) => n > 0);
+  };
+  const rooms = plan.rooms.map((room) => ({ ...room, runs: cutRuns(room.runs) }));
+
+  const moveEquipment = (equipment: ShipPlan["equipment"][number]) => {
+    const room = rooms.find((r) => r.id === equipment.room)!;
+    const box = boxOf(equipment.runs);
+    const walls = boxOf(room.runs);
+    const left = within(newX(box.left), walls.left, walls.right - (box.right - box.left));
+    const top = within(newY(box.top), walls.top, walls.bottom - (box.bottom - box.top));
+    const moved = equipment.runs.map(([x, y, n]): CellRun => [x - box.left + left, y - box.top + top, n]);
+    return { ...equipment, runs: moved.flatMap((run) => inRoom(run, room.runs)) };
+  };
+
+  return {
+    width: plan.width - cut.columns.length,
+    height: plan.height - cut.rows.length,
+    rooms,
+    doors: plan.doors.map((door) => {
+      const kept = door.cells.filter(([x, y]) => !cut.columns.includes(x) && !cut.rows.includes(y));
+      return { ...door, cells: kept.map(([x, y]): [number, number] => [newX(x), newY(y)]) };
+    }),
+    walls: cutRuns(plan.walls),
+    equipment: plan.equipment.map(moveEquipment),
+  };
+}
+
+/** The box around `runs`; `right` and `bottom` are just past it. */
+function boxOf(runs: readonly CellRun[]) {
+  return {
+    left: Math.min(...runs.map(([x]) => x)),
+    right: Math.max(...runs.map(([x, , n]) => x + n)),
+    top: Math.min(...runs.map(([, y]) => y)),
+    bottom: Math.max(...runs.map(([, y]) => y + 1)),
+  };
+}
+
+/** The parts of a run that are on the room's cells. */
+function inRoom([x, y, n]: CellRun, room: readonly CellRun[]): CellRun[] {
+  return room
+    .filter(([, roomY]) => roomY === y)
+    .map(([roomX, , length]): CellRun => {
+      const left = Math.max(x, roomX);
+      const right = Math.min(x + n, roomX + length);
+      return [left, y, right - left];
+    })
+    .filter(([, , length]) => length > 0);
+}
+
 /** A point on the plan, in cells. */
 export interface Spot {
   x: number;
