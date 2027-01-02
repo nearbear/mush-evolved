@@ -5,7 +5,7 @@ import { parseGameMessage } from "../src/protocol.ts";
 import { queueAction, tick } from "../src/queue.ts";
 import { applyAction, createGame, viewFor } from "../src/rules.ts";
 import type { Action, GameState } from "../src/types.ts";
-import { makeSeats, must, mustApply, player, testConfig } from "./support.ts";
+import { makeSeats, must, mustApply, offered, player, testConfig } from "./support.ts";
 
 const seats = makeSeats(4);
 const config = testConfig({ maxAp: 99, startAp: 10, manualCycles: true });
@@ -89,6 +89,19 @@ describe("lie down", () => {
     const waiting = must(queueAction(again, "p1", examine(), 1100));
     expect(waiting.players[1]!.queue).toHaveLength(1);
     expect(waiting.players[1]!.modifiers).not.toContain("lying_down");
+  });
+
+  it("picking a skill leaves you in bed, when queued and when done", () => {
+    const s = ship();
+    const lying = must(applyAction(s, "p1", { type: "lie_down", equipment: bed(s) }));
+    const pick = offered(lying, "p1").find((a) => a.type === "pick_skill")!;
+    const queued = must(queueAction(lying, "p1", pick, 1000));
+    expect(player(queued, "p1").current?.action).toEqual(pick);
+    expect(player(queued, "p1").lyingIn).toBe(bed(s));
+    const done = must(tick(queued, player(queued, "p1").current!.until));
+    expect(player(done, "p1").skills).toHaveLength(player(s, "p1").skills.length + 1);
+    expect(player(done, "p1").lyingIn).toBe(bed(s));
+    expect(player(done, "p1").modifiers).toContain("lying_down");
   });
 
   it("queuing get_up completes and logs gotUp instead of dropping itself", () => {

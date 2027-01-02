@@ -41,6 +41,11 @@ export class PickSkillAction extends Action<PickSkillActionData> {
     return false;
   }
 
+  // Nor does it get them out of bed (owner, 2027-01-02).
+  override get endsLying(): boolean {
+    return false;
+  }
+
   constructor() {
     super("pick_skill", { skill: isAnySkill });
   }
