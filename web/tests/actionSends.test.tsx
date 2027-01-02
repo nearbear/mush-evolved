@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 //
 // Action acks (#590): tactical intents sent once and never again after a reconnect, one coalesced warning for however
-// many were lost together, the free-text action dialogs keeping their draft until a success ack, and pop-up
+// many were lost together, the free-text forms keeping their draft until a success ack, and pop-up
 // dismissals never warning.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AckedClientMessage, Action, Announcement, PlayerView } from "@mush2/shared";
 
@@ -28,8 +29,8 @@ import { createActionSends } from "../src/actionSends.ts";
 import { addAckListener, type GameTransport } from "../src/gameTransport.ts";
 import { GameTransportProvider } from "../src/gameTransportContext.tsx";
 import { Acknowledgements } from "../src/hud/Acknowledgements.tsx";
-import { TellJokeDialog, type TellJoke } from "../src/hud/TellJokeDialog.tsx";
-import { WritePostItDialog, type WritePostIt } from "../src/hud/WritePostItDialog.tsx";
+import type { RoomWindow, TellJoke, WritePostIt } from "../src/hud/roomWindow.ts";
+import { RoomWindowOverlay } from "../src/hud/RoomWindowOverlay.tsx";
 import { ACK_WAIT_MS, requestReliably } from "../src/reliableSubmit.ts";
 import { sampleState, sampleView } from "../src/designKit/sampleView.ts";
 
@@ -147,49 +148,64 @@ describe("tactical sends (#590)", () => {
   });
 });
 
-describe("free-text action dialogs (#590)", () => {
+describe("free-text forms in a room view window (#590)", () => {
   const joke: TellJoke = { type: "tell_joke", target: "p1", text: "" };
   const postIt: WritePostIt = { type: "write_post_it", item: "i1", text: "" };
 
-  /** A dialog sending as GameView does for a form action: one attempt, waiting for the ack. */
-  function renderDialog(kind: "joke" | "postIt") {
+  /** A window sending as GameView does for a form action: one attempt, waiting for the ack. "Open" opens another. */
+  function renderForm(kind: "joke" | "postIt") {
     const fake = fakeTransport();
     const onClose = vi.fn();
     const onAction = (action: Action) => requestReliably(fake.transport, { type: "action", action }, { resend: false });
-    render(
-      kind === "joke" ? (
-        <TellJokeDialog offer={joke} listenerName="Jin Su" onClose={onClose} onAction={onAction} />
-      ) : (
-        <WritePostItDialog offer={postIt} onClose={onClose} onAction={onAction} />
-      ),
-    );
-    const field = screen.getByRole("textbox") as HTMLTextAreaElement;
-    const submit = screen.getByRole("button", { name: kind === "joke" ? "Tell it" : "Write it" });
-    fireEvent.change(field, { target: { value: "Why did the spore cross the hull?" } });
-    return { ...fake, onClose, field, submit };
+    const content: RoomWindow = kind === "joke" ? { kind, offer: joke, listenerName: "Jin Su" } : { kind, offer: postIt };
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      const close = () => {
+        onClose();
+        setOpen(false);
+      };
+      const unused = () => undefined;
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          {open && (
+            <RoomWindowOverlay window={content} open onClose={close} onAction={onAction} onRenameItem={unused} onAnnounce={unused} hasAnnouncement={false} />
+          )}
+        </>
+      );
+    }
+    render(<Harness />);
+    const field = () => screen.queryByRole<HTMLTextAreaElement>("textbox");
+    const submit = () => screen.getByRole<HTMLButtonElement>("button", { name: kind === "joke" ? "Tell it" : "Write it" });
+    const write = (text: string) => fireEvent.change(field()!, { target: { value: text } });
+    const reopen = () => fireEvent.click(screen.getByText("Open"));
+    write("Why did the spore cross the hull?");
+    return { ...fake, onClose, field, submit, write, reopen };
   }
 
   for (const kind of ["joke", "postIt"] as const) {
     it(`${kind}: keeps the draft and shows the reason on a moderation or rate-limit refusal`, async () => {
-      const { sent, ack, onClose, field, submit } = renderDialog(kind);
+      const { sent, ack, onClose, field, submit } = renderForm(kind);
       for (const code of [kind === "joke" ? "joke_invalid" : "post_it_invalid", "too_many_messages"]) {
-        fireEvent.click(submit);
+        fireEvent.click(submit());
         ack(sent.at(-1)!.reqId, code);
         await flush();
         expect(onClose).not.toHaveBeenCalled();
-        expect(field.value).toBe("Why did the spore cross the hull?");
+        expect(field()!.value).toBe("Why did the spore cross the hull?");
         expect(screen.getByRole("alert").textContent).toContain("Not sent.");
       }
     });
 
     it(`${kind}: keeps the draft on a timeout or a drop, and never resends after reconnecting`, async () => {
-      const { sent, setOpen, onClose, field, submit } = renderDialog(kind);
-      fireEvent.click(submit);
+      const { sent, setOpen, onClose, field, submit } = renderForm(kind);
+      fireEvent.click(submit());
       expect(sent).toHaveLength(1);
       act(() => vi.advanceTimersByTime(ACK_WAIT_MS));
       await flush();
       expect(screen.getByRole("alert").textContent).toContain("didn't answer");
-      fireEvent.click(submit);
+      fireEvent.click(submit());
       act(() => setOpen(false));
       await flush();
       expect(screen.getByRole("alert").textContent).toContain("connection dropped");
@@ -198,36 +214,40 @@ describe("free-text action dialogs (#590)", () => {
       await flush();
       expect(sent).toHaveLength(2);
       expect(onClose).not.toHaveBeenCalled();
-      expect(field.value).toBe("Why did the spore cross the hull?");
+      expect(field()!.value).toBe("Why did the spore cross the hull?");
     });
 
     it(`${kind}: closes and clears only on a success ack`, async () => {
-      const { sent, ack, onClose, field, submit } = renderDialog(kind);
-      fireEvent.click(submit);
-      expect((submit as HTMLButtonElement).disabled).toBe(true);
+      const { sent, ack, onClose, field, submit, reopen } = renderForm(kind);
+      fireEvent.click(submit());
+      expect(submit().disabled).toBe(true);
       expect(onClose).not.toHaveBeenCalled();
       ack(sent[0]!.reqId);
       await flush();
       expect(onClose).toHaveBeenCalledOnce();
-      expect(field.value).toBe("");
+      expect(field()).toBeNull();
+      reopen();
+      expect(field()!.value).toBe("");
     });
 
     it(`${kind}: closing mid-send clears the draft, and a failure that comes later is a notice`, async () => {
-      const { sent, ack, onClose, field, submit } = renderDialog(kind);
+      const { sent, ack, onClose, field, submit, write, reopen } = renderForm(kind);
       const cancel = () => fireEvent.click(screen.getByText("Cancel", { selector: "button" }));
       // Landed after closing: nothing to say, and nothing left to post again.
-      fireEvent.click(submit);
+      fireEvent.click(submit());
       cancel();
       expect(onClose).toHaveBeenCalledOnce();
-      expect(field.value).toBe("");
+      expect(field()).toBeNull();
       ack(sent[0]!.reqId);
       await flush();
       expect(toasts.showError).not.toHaveBeenCalled();
-      // Refused after closing: the reason as a notice, since the dialog is gone.
-      fireEvent.change(field, { target: { value: "Another one" } });
-      fireEvent.click(submit);
+      // Refused after closing: the reason as a notice, since the form is gone.
+      reopen();
+      expect(field()!.value).toBe("");
+      write("Another one");
+      fireEvent.click(submit());
       cancel();
-      expect(field.value).toBe("");
+      expect(field()).toBeNull();
       ack(sent[1]!.reqId, "too_many_messages");
       await flush();
       expect(toasts.showError).toHaveBeenCalledOnce();
@@ -236,13 +256,15 @@ describe("free-text action dialogs (#590)", () => {
     });
 
     it(`${kind}: closing after a refusal clears the draft`, async () => {
-      const { sent, ack, field, submit } = renderDialog(kind);
-      fireEvent.click(submit);
+      const { sent, ack, field, submit, reopen } = renderForm(kind);
+      fireEvent.click(submit());
       ack(sent[0]!.reqId, "too_many_messages");
       await flush();
-      expect(field.value).toBe("Why did the spore cross the hull?");
+      expect(field()!.value).toBe("Why did the spore cross the hull?");
       fireEvent.click(screen.getByText("Cancel", { selector: "button" }));
-      expect(field.value).toBe("");
+      expect(field()).toBeNull();
+      reopen();
+      expect(field()!.value).toBe("");
       expect(screen.queryByRole("alert")).toBeNull();
       expect(toasts.showError).not.toHaveBeenCalled();
     });

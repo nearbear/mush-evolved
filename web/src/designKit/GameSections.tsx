@@ -14,7 +14,7 @@ import { LostPanel } from "../hud/LostPanel.tsx";
 import { PatrolCockpit } from "../hud/PatrolCockpit.tsx";
 import { TurretCockpit } from "../hud/TurretCockpit.tsx";
 import { signalStrength, solDb, Spectrogram } from "../hud/Spectrogram.tsx";
-import { TerminalBody } from "../hud/TerminalDialog.tsx";
+import { TerminalBody } from "../hud/TerminalBody.tsx";
 import { TerminalFrame } from "../hud/TerminalFrame.tsx";
 import { terminalLogin } from "../hud/terminalUsername.ts";
 import { useNames } from "../i18n/names.ts";
@@ -45,7 +45,7 @@ export function TerminalBodiesSection() {
       heading="Terminals"
       about={
         <>
-          <code>hud/TerminalDialog.tsx</code>&apos;s <code>TerminalBody</code> in each terminal&apos;s{" "}
+          <code>hud/TerminalBody.tsx</code>&apos;s <code>TerminalBody</code> in each terminal&apos;s{" "}
           <code>TerminalFrame</code>, seen by a Pilot commander at a fresh ship&apos;s terminals (with one planet found). Inside:
           the research and project lists, PILGRED, <code>PlanetList</code> (its Share button swaps the planet for{" "}
           <code>SharePlanetForm</code>), <code>CommandTerminal</code> (<code>ShipNavigation</code>,{" "}

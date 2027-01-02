@@ -4,6 +4,7 @@
 // replay's mapping hides your own seat.
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlayerId, SubmitReportResponse } from "@mush2/shared";
 
@@ -18,7 +19,9 @@ vi.hoisted(() => {
 
 import { loadGameLocale } from "../../src/i18n/index.ts";
 await loadGameLocale();
-import { DocumentReader } from "../../src/hud/DocumentDialog.tsx";
+import { DocumentReader } from "../../src/hud/DocumentReader.tsx";
+import { OpenRoomWindow, type RoomWindow } from "../../src/hud/roomWindow.ts";
+import { RoomWindowOverlay } from "../../src/hud/RoomWindowOverlay.tsx";
 import { ReportProvider, useReportActions } from "../../src/hud/ReportDialog.tsx";
 
 afterEach(() => {
@@ -48,11 +51,25 @@ function Opener({ target }: { target: PlayerId }) {
   );
 }
 
+/** A post-it's Read button and the room view window it opens, as GameView wires them. */
+function PostIt({ text }: { text: string }) {
+  const [open, setOpen] = useState<RoomWindow | null>(null);
+  const unused = () => undefined;
+  return (
+    <OpenRoomWindow value={setOpen}>
+      <DocumentReader document={{ kind: "post_it", text }} item={{ id: "i7", type: "post_it" }} />
+      {open && (
+        <RoomWindowOverlay window={open} open onClose={() => setOpen(null)} onAction={unused} onRenameItem={unused} onAnnounce={unused} hasAnnouncement={false} />
+      )}
+    </OpenRoomWindow>
+  );
+}
+
 describe("reporting a post-it (#978)", () => {
   const openPostIt = (text: string, allowTexts: boolean) => {
     render(
       <ReportProvider roomId="room-1" allowTexts={allowTexts}>
-        <DocumentReader document={{ kind: "post_it", text }} item="i7" />
+        <PostIt text={text} />
       </ReportProvider>,
     );
     fireEvent.click(screen.getByText("Read"));

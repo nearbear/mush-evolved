@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 //
-// The inventory opened from a terminal (TerminalDialog): it opens over the room view, under the corner buttons
-// (measureBand), falls back to over the terminal's body when the room view isn't on screen, and a press elsewhere on
-// the terminal shuts it while the terminal stays open. jsdom has no layout, so the room view's boxes are stubbed.
+// A terminal or a text window in the room view's panel (TerminalOverlay, RoomWindowOverlay), in the real GameView: the inventory and map
+// open over it and come back to it with what was in it kept, closing gives the focus back to the button that opened it, and a text window
+// doesn't outlive the room view being taken over (death, a cockpit).
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nextProvider } from "react-i18next";
+import { interfaceId, patrolShip, viewFor, type GameState } from "@mush2/shared";
 
 const layout = vi.hoisted(() => {
   const flags = { mobile: false };
@@ -32,113 +33,132 @@ const layout = vi.hoisted(() => {
   return flags;
 });
 
-import i18n, { loadGameLocale } from "../../src/i18n/index.ts";
+import { loadGameLocale } from "../../src/i18n/index.ts";
 await loadGameLocale();
-import { TerminalDialog } from "../../src/hud/TerminalDialog.tsx";
-import { sampleState, sampleView } from "../../src/designKit/sampleView.ts";
-
-const VIEWPORT = { width: 1200, height: 800 };
-
-/** Gives `el` a laid-out box, as a browser would. */
-function place(el: Element, left: number, top: number, right: number, bottom: number) {
-  const rect = { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top, toJSON: () => ({}) } as DOMRect;
-  el.getBoundingClientRect = () => rect;
-  el.getClientRects = () => [rect] as unknown as DOMRectList;
-}
-
-/** A room view with the sack in its upper-right corner, as GameView lays it out. */
-function addRoomView() {
-  const room = document.createElement("div");
-  room.className = "room-view";
-  const sack = document.createElement("button");
-  sack.className = "inventory-toggle";
-  room.append(sack);
-  document.body.append(room);
-  place(room, 300, 50, 900, 750);
-  place(sack, 850, 60, 890, 96);
-}
-
-function renderTerminal() {
-  const onClose = vi.fn();
-  render(
-    <I18nextProvider i18n={i18n}>
-      <TerminalDialog
-        terminal={{ id: "core", type: "NERON_CORE" }}
-        view={sampleView(sampleState())}
-        onAction={() => {}}
-        onClose={onClose}
-        selected={{ kind: "none" }}
-        onSelect={() => {}}
-      />
-    </I18nextProvider>,
-  );
-  const dialog = screen.getByRole("dialog");
-  const openInventory = () => fireEvent.click(within(dialog).getByRole("button", { name: /^Inventory/ }));
-  const inventory = () => within(dialog).queryByRole("region", { name: "Inventory" }) ?? dialog.querySelector<HTMLElement>(".inventory-popup");
-  return { dialog, onClose, openInventory, inventory };
-}
+import { GameView } from "../../src/GameView.tsx";
+import { setSinglePress } from "../../src/pressMode.ts";
+import { act as play, giveItems, kill, moveTo, moveToEquipment, SAMPLE_SEAT, sampleState } from "../../src/designKit/sampleView.ts";
 
 beforeEach(() => {
   layout.mobile = false;
-  Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: VIEWPORT.width });
-  Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: VIEWPORT.height });
+  setSinglePress(true);
 });
-
 afterEach(() => {
   cleanup();
-  document.body.innerHTML = "";
+  setSinglePress(false);
 });
 
-describe("inventory opened from a terminal", () => {
-  it("opens over the room view, under its corner buttons", () => {
-    addRoomView();
-    const { openInventory, inventory } = renderTerminal();
-    openInventory();
-    const panel = inventory();
-    expect(panel?.classList.contains("terminal-inventory")).toBe(true);
-    // Under the sack (bottom 96) and over the room view's foot, each 8px clear; the room view's sides plus 0.5rem.
-    expect(panel?.style.top).toBe("104px");
-    expect(panel?.style.bottom).toBe(`${VIEWPORT.height - 750 + 8}px`);
-    expect(panel?.style.left).toBe("calc(300px + 0.5rem)");
-    expect(panel?.style.right).toBe("calc(300px + 0.5rem)");
-    // Not squeezed into the terminal's body.
-    expect(panel?.closest(".terminal-overlay")).toBeNull();
+function show(state: GameState) {
+  const el = (s: GameState) => <GameView view={viewFor(s, SAMPLE_SEAT)} send={() => {}} onLeave={() => {}} />;
+  const { rerender } = render(el(state));
+  return (next: GameState) => act(async () => rerender(el(next)));
+}
+const inspect = () => document.querySelector<HTMLElement>(".inspect")!;
+const inspectButton = (name: string | RegExp) => within(inspect()).getByRole("button", { name });
+const panel = () => document.querySelector<HTMLElement>(".room-terminal-popup");
+const panelTab = (name: string) => screen.getAllByRole("tab", { name }).find((tab) => tab.closest(".panel-tabs") && !tab.closest("[hidden]"))!;
+const closePanel = (popup: HTMLElement) => userEvent.click(within(popup).getByRole("button", { name: "Close" }));
+
+/** Opens the Com center from its Access button, as a player does. */
+async function openComms() {
+  show(moveToEquipment(sampleState(), "COM_CENTER"));
+  const inRoom = [...document.querySelectorAll<HTMLElement>('[data-group="equipment"] button')];
+  await userEvent.click(inRoom.find((b) => /Com/i.test(b.textContent!))!);
+  await userEvent.click(inspectButton(/^Access/));
+}
+
+/** Pressing Access pins its card open, so the first Escape closes the card and the second the terminal. */
+const escapeTwice = () => userEvent.keyboard("{Escape}{Escape}");
+
+/** Your drone, with its Rename window open. */
+function withDrone(state = sampleState()): GameState {
+  const s = giveItems(state, ["support_drone"]);
+  const drone = s.items.at(-1)!;
+  drone.owner = SAMPLE_SEAT;
+  drone.customName = "Sparky";
+  return s;
+}
+async function openRename() {
+  await userEvent.click(document.querySelector<HTMLElement>(".inventory-overlay .inventory-toggle")!);
+  const carried = document.querySelector<HTMLElement>('[data-zone="inventory"]')!;
+  await userEvent.click(within(carried).getByRole("button", { name: /Sparky|drone/i }));
+  if (layout.mobile) await userEvent.click(within(document.querySelector<HTMLElement>(".bottom-nav")!).getByRole("button", { name: /Inspect/ }));
+  await userEvent.click(inspectButton("Rename"));
+}
+
+describe("the inventory and map over a terminal", () => {
+  it("open from their tabs and come back to the terminal, which keeps its place", async () => {
+    await openComms();
+    await userEvent.click(within(panel()!).getByRole("tab", { name: /Minigames/ }));
+    for (const [name, popup] of [["Inventory", ".inventory-popup"], ["Ship map", ".map-popup"]] as const) {
+      await userEvent.click(panelTab(name));
+      expect(document.querySelector(popup)).not.toBeNull();
+      expect(panel()!.hidden).toBe(true);
+      await closePanel(document.querySelector<HTMLElement>(popup)!);
+      expect(document.querySelector(popup)).toBeNull();
+      expect(panel()!.hidden).toBe(false);
+      expect(within(panel()!).getByRole("tab", { name: /Minigames/ }).getAttribute("aria-selected")).toBe("true");
+    }
+  });
+});
+
+describe("closing gives the focus back", () => {
+  it.each(["×", "Escape"])("to Access, from a terminal closed with %s", async (how) => {
+    await openComms();
+    expect(panel()!.contains(document.activeElement)).toBe(true);
+    if (how === "×") await closePanel(panel()!);
+    else await escapeTwice();
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(inspectButton(/^Access/));
   });
 
-  it("opens over the terminal's body when the room view isn't on screen", () => {
-    layout.mobile = true; // a phone on another tab: the sack is on the terminal's title row
-    const { openInventory, inventory } = renderTerminal();
-    openInventory();
-    const panel = inventory();
-    expect(panel?.closest(".terminal-overlay")).not.toBeNull();
-    expect(panel?.classList.contains("terminal-inventory")).toBe(false);
+  it.each(["desktop", "phone"])("to Rename, from its window (%s)", async (size) => {
+    layout.mobile = size === "phone";
+    show(withDrone());
+    await openRename();
+    const onTab = () => document.querySelector(".three-panel")!.getAttribute("data-panel");
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    // jsdom lets hidden elements take focus, so check the tab was already back when Rename was focused.
+    const tabs: [Element, string | null][] = [];
+    focus.mockImplementation(function (this: HTMLElement) {
+      tabs.push([this, onTab()]);
+    });
+    await closePanel(panel()!);
+    focus.mockRestore();
+    expect(panel()).toBeNull();
+    const rename = tabs.find(([el]) => el === inspectButton("Rename"));
+    expect(rename).toBeDefined();
+    if (size === "phone") expect(rename![1]).toBe("inspect");
   });
 
-  it("shuts on a press elsewhere on the terminal, which stays open", () => {
-    addRoomView();
-    const { dialog, onClose, openInventory, inventory } = renderTerminal();
-    openInventory();
-    const panel = inventory();
-    if (!panel) throw new Error("inventory did not open");
+  it("to the Inspect panel, when the button is gone", async () => {
+    await openComms();
+    inspectButton(/^Access/).remove();
+    await escapeTwice();
+    expect(document.activeElement).toBe(inspect());
+  });
+});
 
-    fireEvent.pointerDown(panel);
-    expect(inventory()).not.toBeNull();
-
-    fireEvent.pointerDown(within(dialog).getByRole("tablist"));
-    expect(inventory()).toBeNull();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toBeTruthy();
+describe("a text window when something takes over the room view", () => {
+  it("closes when you die", async () => {
+    const s = withDrone();
+    const update = show(s);
+    await openRename();
+    expect(panel()).not.toBeNull();
+    await update(kill(s));
+    expect(document.querySelector(".death-notice")).not.toBeNull();
+    expect(panel()).toBeNull();
   });
 
-  it("toggles from its sack without the press on the sack shutting it first", () => {
-    addRoomView();
-    const { dialog, openInventory, inventory } = renderTerminal();
-    const sack = within(dialog).getByRole("button", { name: /^Inventory/ });
-    fireEvent.pointerDown(sack);
-    openInventory();
-    expect(inventory()).not.toBeNull();
-    fireEvent.pointerDown(sack);
-    openInventory();
-    expect(inventory()).toBeNull();
+  it("closes when you take off", async () => {
+    const ship = patrolShip("PATROL_SHIP_A_0")!;
+    const s = withDrone(moveTo(sampleState(), ship.bay));
+    s.bios.crew_lock = "projects";
+    const update = show(s);
+    await openRename();
+    expect(panel()).not.toBeNull();
+    await update(play(s, { type: "takeoff", equipment: interfaceId(ship) }));
+    expect(document.querySelector(".space-cockpit")).not.toBeNull();
+    expect(panel()).toBeNull();
   });
 });

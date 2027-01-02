@@ -3,7 +3,7 @@
 // take and drop, and closes on the panel's × or Escape. GameView owns whether it is open (useRoomFocus).
 // Open, the panel fills the room view (RoomOverlay). The zoom buttons are their own component (ZoomControls, #727).
 
-import { memo, type Ref } from "react";
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import type { Action, PlayerView, Target } from "@mush2/shared";
 import { TAB_ICONS } from "../art/assets.ts";
@@ -59,17 +59,13 @@ export const InventoryOverlay = memo(function InventoryOverlay({
   );
 });
 
-/**
- * The sack: opens your inventory and the room's items, with a badge counting the room's items. Shared by the room view's
- * corner and an open terminal (TerminalDialog), which keeps it usable over its backdrop.
- */
-export function InventoryToggle({
+/** The sack: opens your inventory and the room's items, with a badge counting the room's items. */
+function InventoryToggle({
   view,
   open,
   glow,
   controls,
   onClick,
-  ref,
 }: {
   view: Pick<PlayerView, "roomItems">;
   open: boolean;
@@ -78,14 +74,13 @@ export function InventoryToggle({
   /** The open panel's id. */
   controls?: string;
   onClick: () => void;
-  ref?: Ref<HTMLButtonElement>;
 }) {
   const { t } = useTranslation();
   const roomCount = view.roomItems.length;
   const label = roomCount > 0 ? t(($) => $.inventory.buttonCount, { count: roomCount }) : t(($) => $.inventory.button);
   return (
     <Hint label={label}>
-      <button ref={ref} type="button" className="inventory-toggle icon-regular" data-selection={glow ? "" : undefined} aria-label={label} aria-expanded={open} aria-controls={controls} onClick={onClick}>
+      <button type="button" className="inventory-toggle icon-regular" data-selection={glow ? "" : undefined} aria-label={label} aria-expanded={open} aria-controls={controls} onClick={onClick}>
         <img src={TAB_ICONS.inventory} alt="" />
         {roomCount > 0 && (
           <span className="inventory-badge" aria-hidden="true">

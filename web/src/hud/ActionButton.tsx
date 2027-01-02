@@ -100,7 +100,8 @@ function EnabledActionButton({
       <Popover.Trigger openOnHover delay={200} render={button} />
       <Popover.Portal>
         <Popover.Positioner sideOffset={6}>
-          <Popover.Popup className="tooltip resource-card status-card">
+          {/* Only text: the focus stays on the button, or goes to the terminal or window it opened. */}
+          <Popover.Popup className="tooltip resource-card status-card" initialFocus={false}>
             <ActionDetails view={view} option={option} hint={hint} />
           </Popover.Popup>
         </Popover.Positioner>

@@ -18,7 +18,7 @@ vi.hoisted(() => {
 
 import { loadGameLocale } from "../../src/i18n/index.ts";
 await loadGameLocale();
-import { AnnounceButton } from "../../src/hud/GeneralAnnouncement.tsx";
+import { AnnouncementForm } from "../../src/hud/GeneralAnnouncement.tsx";
 import type { SubmitOutcome } from "../../src/reliableSubmit.ts";
 
 afterEach(cleanup);
@@ -28,8 +28,8 @@ describe("announcement composer (#589)", () => {
     const user = userEvent.setup();
     let answer!: (outcome: SubmitOutcome) => void;
     const onAnnounce = vi.fn(() => new Promise<SubmitOutcome>((resolve) => (answer = resolve)));
-    render(<AnnounceButton onAnnounce={onAnnounce} hasAnnouncement={false} />);
-    await user.click(screen.getByRole("button", { name: "Announce" }));
+    const onClose = vi.fn();
+    render(<AnnouncementForm replaces={false} onPost={onAnnounce} onClose={onClose} />);
     await user.type(screen.getByLabelText("Your announcement"), "Meeting at the bridge");
     const post = screen.getByRole("button", { name: "Post" });
     await user.click(post);
@@ -42,12 +42,14 @@ describe("announcement composer (#589)", () => {
     await user.click(post);
     await act(async () => answer({ ok: true }));
     expect(screen.getByRole("status").textContent).toBe("Your announcement went out to the whole ship.");
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("closes at once where nothing waits for an ack", async () => {
+  it("shows posted at once where nothing waits for an ack", async () => {
     const user = userEvent.setup();
-    render(<AnnounceButton onAnnounce={() => undefined} hasAnnouncement={false} />);
-    await user.click(screen.getByRole("button", { name: "Announce" }));
+    render(<AnnouncementForm replaces={false} onPost={() => undefined} onClose={() => {}} />);
     await user.type(screen.getByLabelText("Your announcement"), "Hello");
     await user.click(screen.getByRole("button", { name: "Post" }));
     expect(screen.getByRole("status")).toBeTruthy();

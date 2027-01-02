@@ -1,7 +1,7 @@
 // Player, message, joke and post-it reporting dialog and context (#74, #978).
 //
 // `ReportProvider` mounts one modal `ReportDialog` for a game (live, finished, or replay) and exposes `useReportActions`
-// so `MessageMenu`, `RoomLog`, `InspectPanel`, `DocumentDialog`, `EndScreen`, and `ReplayPage` can open it without threading props.
+// so `MessageMenu`, `RoomLog`, `InspectPanel`, `DocumentReader`, `EndScreen`, and `ReplayPage` can open it without threading props.
 //
 // Rules enforced here (and authoritatively on the server):
 // - Reasons come from `REPORT_REASONS`, each with the code-of-conduct rules it covers (#290).

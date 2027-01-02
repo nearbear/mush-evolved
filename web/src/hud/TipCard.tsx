@@ -1,6 +1,6 @@
 // One tip at a time over the room (#351): what the shared catalog says applies (`tipsFor`), minus what the viewer
 // dismissed or muted (`web/src/tips.ts`), with the client's own `doublePress` tip (`web/src/pressMode.ts`) first when it
-// applies. A terminal's window covers the room, so while one is open the card is drawn in it instead (TerminalDialog),
+// applies. A terminal covers the room, so while one is open the card is drawn in it instead (TerminalOverlay),
 // and `tipsFor` is told which one it is. Advice only: it reads the view and sends nothing to the server.
 
 import { ONCE_TIPS, tipsFor, type PlayerView, type RebelTip, type Tip } from "@mush2/shared";

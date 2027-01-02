@@ -1,8 +1,7 @@
-/* A terminal's window (TerminalDialog): the glowing dark frame of the iTrackie (kit.css's .kit-panel) around a
-   .cut-card like the iTrackie's, with the terminal's icon from the design kit in the title bar's bottom-right corner. Layout comes from modal.css's .modal-popup. */
+/* A framed modal (FramedDialog): the glowing dark frame of the iTrackie (kit.css's .kit-panel) around a .cut-card like the iTrackie's.
+   Layout comes from modal.css's .modal-popup. Terminals and text windows are in the room view's panel (.room-terminal-popup). */
 .modal-popup.terminal-popup {
-  /* Centred with margins rather than modal.css's transform, which would make the popup the containing block of
-     fixed children: the desktop's inventory sack (TerminalDialog) is fixed over the room view's own. */
+  /* Centred with margins rather than modal.css's transform. */
   left: 0;
   right: 0;
   margin-inline: auto;
@@ -13,6 +12,22 @@
   overflow: visible;
   background: none;
   border: 0;
+}
+/* A terminal or a text window in the room view's panel (TerminalOverlay, RoomWindowOverlay): the same spacing inside, with no frame of its own. */
+.room-terminal-popup {
+  display: flex;
+  flex-direction: column;
+  --card-pad: var(--modal-pad);
+  --card-inset: calc(var(--card-pad) + 3px);
+  --header-gap: var(--modal-pad);
+}
+/* The rule under its tabs runs into the card's outline at both sides. */
+.room-terminal-popup .terminal-card {
+  border-width: 0;
+}
+/* The tabs themselves stay clear of the card's edge, on a phone too, where the card's own padding is small. */
+.room-terminal-popup .terminal-body > .terminal-tabs > .terminal-tab-list {
+  padding-inline: max(var(--card-inset), var(--space-3));
 }
 /* On .terminal-popup alone, since the design kit's stand-ins aren't .modal-popup. */
 .terminal-popup {
@@ -96,13 +111,13 @@
 }
 
 /* The status pills are tinted for dark panels; darken them for the light card. */
-.terminal-popup .skill-status-full {
+:is(.terminal-popup, .room-terminal-popup) .skill-status-full {
   color: #1d6b1d;
 }
-.terminal-popup .skill-status-partial {
+:is(.terminal-popup, .room-terminal-popup) .skill-status-partial {
   color: #8a5a00;
 }
-.terminal-popup .skill-status-none {
+:is(.terminal-popup, .room-terminal-popup) .skill-status-none {
   color: var(--danger);
 }
 
@@ -305,33 +320,6 @@
 }
 .terminal-collapsible-panel > p:first-child {
   margin-top: 0;
-}
-
-/* The inventory opened from a terminal (TerminalDialog): the room view's dark inventory panel, over the terminal's body
-   just inside the card's outline. TerminalFrame sets `top` to the tab line; the rest stays clear of the cut corners. */
-.terminal-overlay {
-  position: absolute;
-  z-index: 4; /* over the gold outline (3) */
-  top: 0;
-  left: calc(var(--pad) + 0.5rem);
-  right: calc(var(--pad) + 0.5rem);
-  bottom: calc(var(--pad) + 0.5rem);
-  display: flex;
-}
-.terminal-overlay > .inventory-popup {
-  position: static;
-  flex: 1;
-  margin-top: 0.5rem;
-}
-/* The inventory opened from a terminal while the room view is on screen: over the room view, under its corner buttons
-   (TerminalDialog's useRoomInventorySpot sets top, bottom, left and right), over the terminal. */
-.terminal-popup > .inventory-popup.terminal-inventory {
-  position: fixed;
-  z-index: 5;
-}
-/* Desktop: the room view's sack, drawn again over the backdrop at the same spot (TerminalDialog measures it). */
-.terminal-sack {
-  position: fixed;
 }
 
 /* Action buttons in a terminal: the inspect panel's button size and label (inspect.css .inspect-actions button; owner,

@@ -1,11 +1,11 @@
-// General announcements (#393, #581; shared/src/announcement.ts). Three pieces, all in the terminal frame:
-// - `AnnouncementPopup`: the current announcement (`view.announcement`), once per announcement: it opens while
+// General announcements (#393, #581; shared/src/announcement.ts). Three pieces:
+// - `AnnouncementPopup`, a modal in the terminal frame, since it opens by itself: the current announcement (`view.announcement`), once per announcement: it opens while
 //   `you.announcementSeen` isn't its id, and closing it sends `seeAnnouncement`, so it stays closed on every device
 //   (closed here at once, and sent until the view shows it seen: `Acknowledgements.tsx`).
 // - `AnnounceButton`: on your iTrackie (Comms Officer access, above Factory reset) and/or your carried Megaphone
 //   (no iTrackie needed), in the Inspect panel, driven by `view.announceFrom`. No reopen
 //   button: the Announcements tab entry is the record.
-// - The composer behind Announce: free text with chat's limit; the server moderates it and the rules check it again.
+// - `AnnouncementForm`, the composer behind Announce, in a room view window (RoomWindowOverlay.tsx): free text with chat's limit; the server moderates it and the rules check it again.
 // The announcement's entry in the Announcements tab is drawn by `MessageEntry` (Thread.tsx), from `ChatLine.announcement`.
 
 import { Dialog } from "@base-ui/react/dialog";
@@ -18,6 +18,7 @@ import { FramedDialog } from "./FramedDialog.tsx";
 import { Markdown } from "./Markdown.tsx";
 import { useSubmitState, type Submitted } from "../reliableSubmit.ts";
 import { SubmitError } from "./SubmitError.tsx";
+import { useOpenRoomWindow } from "./roomWindow.ts";
 import { isOwnITrackieHere } from "./targets.ts";
 
 /**
@@ -69,60 +70,60 @@ export function announceSourceOf(
 }
 
 /** Announce, on your iTrackie or Megaphone: opens the composer. The caller shows it only when `announceSourceOf` returns a source. */
-export function AnnounceButton({ onAnnounce, hasAnnouncement }: { onAnnounce: (text: string) => Submitted; hasAnnouncement: boolean }) {
+export function AnnounceButton({ source }: { source: AnnounceSource }) {
   const { t } = useTranslation();
-  const [composing, setComposing] = useState(false);
+  const openWindow = useOpenRoomWindow();
   return (
-    <>
-      <button type="button" onClick={() => setComposing(true)}>
-        {t(($) => $.announcement.post)}
-      </button>
-      <Dialog.Root open={composing} onOpenChange={(open) => !open && setComposing(false)}>
-        {composing && <Composer replaces={hasAnnouncement} onPost={onAnnounce} />}
-      </Dialog.Root>
-    </>
+    <button type="button" onClick={() => openWindow({ kind: "announce", source })}>
+      {t(($) => $.announcement.post)}
+    </button>
   );
 }
 
-/**
- * The composer. It unmounts when closed, so each opening starts empty; once the server acks the post (#589) it shows
- * a confirmation, and until then it keeps the text, with why it wasn't sent if it wasn't.
- */
-function Composer({ replaces, onPost }: { replaces: boolean; onPost: (text: string) => Submitted }) {
+interface FormProps {
+  /** An announcement is up, which this one replaces. */
+  replaces: boolean;
+  onPost: (text: string) => Submitted;
+  onClose: () => void;
+}
+
+/** The composer: once the server acks the post (#589) it shows a confirmation; until then it keeps the text, with why it wasn't sent if it wasn't. */
+export function AnnouncementForm({ replaces, onPost, onClose }: FormProps) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   const [posted, setPosted] = useState(false);
   const posting = useSubmitState();
+  if (posted) {
+    return (
+      <>
+        <p role="status">{t(($) => $.announcement.posted)}</p>
+        <button type="button" className="announcement-ok" onClick={onClose}>
+          {t(($) => $.announcement.ok)}
+        </button>
+      </>
+    );
+  }
   return (
-    <FramedDialog className="announcement-dialog" heading={t(($) => $.announcement.composeTitle)} closeLabel={t(($) => $.announcement.cancel)}>
-      {posted ? (
-        <>
-          <p role="status">{t(($) => $.announcement.posted)}</p>
-          <Dialog.Close className="announcement-ok">{t(($) => $.announcement.ok)}</Dialog.Close>
-        </>
-      ) : (
-        <form
-          className="share-planet-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!text.trim() || posting.pending) return;
-            posting.run(onPost(text), () => setPosted(true));
-          }}
-        >
-          <p className="sub">{t(($) => (replaces ? $.announcement.hintReplaces : $.announcement.hint))}</p>
-          <label className="share-planet-text">
-            <span>{t(($) => $.announcement.label)}</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_CHAT_LENGTH} rows={5} />
-          </label>
-          <span className="sub share-planet-count" aria-hidden="true">
-            {text.length}/{MAX_CHAT_LENGTH}
-          </span>
-          <SubmitError failure={posting.failure} />
-          <button type="submit" disabled={!text.trim() || posting.pending}>
-            {t(($) => $.announcement.send)}
-          </button>
-        </form>
-      )}
-    </FramedDialog>
+    <form
+      className="share-planet-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!text.trim() || posting.pending) return;
+        posting.run(onPost(text), () => setPosted(true));
+      }}
+    >
+      <p className="sub">{t(($) => (replaces ? $.announcement.hintReplaces : $.announcement.hint))}</p>
+      <label className="share-planet-text">
+        <span>{t(($) => $.announcement.label)}</span>
+        <textarea data-autofocus value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_CHAT_LENGTH} rows={5} />
+      </label>
+      <span className="sub share-planet-count" aria-hidden="true">
+        {text.length}/{MAX_CHAT_LENGTH}
+      </span>
+      <SubmitError failure={posting.failure} />
+      <button type="submit" disabled={!text.trim() || posting.pending}>
+        {t(($) => $.announcement.send)}
+      </button>
+    </form>
   );
 }

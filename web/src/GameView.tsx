@@ -2,6 +2,7 @@
 // the server decides what is legal and sends it in view.actions. No socket either: see GameScreen.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { type AckedClientMessage, CHEAT_ROOM, GRAVEYARD_CHANNEL, needsLaunchChoice, doorId, doorOtherRoom, isLostPlace, isSpacePlace, knownBrokenDoors, legalIn, type Action, type BotPause, type ChannelId, type CharacterId, type Cheat, type GameClientMessage, type KubeOpId, type MinigameType, type PlayerId, type PlayerView, type PostGameView, type PrivateChannelId, type RoleCheat, type RoomId, type SharedPlanetId, type ShipNamingPicks, type Target } from "@mush2/shared";
 import { useTranslation } from "react-i18next";
 import { DOUBLE_PRESS_MS } from "./hud/DoublePress.tsx";
@@ -25,14 +26,19 @@ import { TurretCockpit } from "./hud/TurretCockpit.tsx";
 import { IcarusPanel } from "./hud/IcarusPanel.tsx";
 import { LostPanel } from "./hud/LostPanel.tsx";
 import { SpacePanel } from "./hud/SpacePanel.tsx";
-import { TerminalDialog } from "./hud/TerminalDialog.tsx";
+import type { TerminalBody } from "./hud/TerminalBody.tsx";
 import { EndScreen } from "./hud/EndScreen.tsx";
 import { Acknowledgements } from "./hud/Acknowledgements.tsx";
 import { DismantleDialog, type Dismantle } from "./hud/DismantleDialog.tsx";
 import { LandingWarningDialog } from "./hud/LandingWarningDialog.tsx";
 import { LaunchDialog } from "./hud/LaunchDialog.tsx";
+import { RoomWindowOverlay, windowTab } from "./hud/RoomWindowOverlay.tsx";
+import { OpenRoomWindow, type RoomWindow } from "./hud/roomWindow.ts";
+import { TerminalOverlay } from "./hud/TerminalOverlay.tsx";
+import { type PanelTabsState, PanelTabsContext } from "./hud/panelTabs.tsx";
 import { RoomBand } from "./hud/RoomBand.tsx";
 import { SelfHud } from "./hud/SelfHud.tsx";
+import { returnFocus } from "./hud/returnFocus.ts";
 import { useCompactRoom } from "./hud/useCompactRoom.ts";
 import { type ReplayHud, ReplayHudProvider } from "./hud/replayHud.tsx";
 import { TipCard } from "./hud/TipCard.tsx";
@@ -290,11 +296,33 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     const first = panel?.querySelector<HTMLElement>(".inspect-actions button");
     (first ?? panel)?.focus();
   }, [focusActions]);
+  /** The text window open in the room view: a document, or a form (roomWindow.ts). */
+  const [roomWindow, setRoomWindow] = useState<{ content: RoomWindow; key: number } | null>(null);
+  /** Where it was opened: the phone tab to go back to, and the button, which takes the focus back. */
+  const windowOpener = useRef<{ panel: MobilePanel; button: Element | null } | null>(null);
+  const closeWindow = useCallback(() => {
+    const opener = windowOpener.current;
+    windowOpener.current = null;
+    // At once: on a phone the button is on another tab, and can't take focus until that shows.
+    flushSync(() => {
+      setRoomWindow(null);
+      if (opener) setPanel(opener.panel);
+    });
+    returnFocus(opener?.button ?? null);
+  }, []);
+  /** What had the focus when a terminal was opened (its Access button), which takes it back. */
+  const terminalOpener = useRef<Element | null>(null);
+  const leaveTerminal = useCallback(() => {
+    flushSync(closeTerminal);
+    returnFocus(terminalOpener.current);
+    terminalOpener.current = null;
+  }, [closeTerminal]);
   const body = view.you.id;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `body` is a trigger: a Transfer moves you to another body, so a selection made from the old one is dropped.
   useEffect(() => {
     setSelected(null);
     closeTerminal();
+    setRoomWindow(null);
   }, [body]);
 
   // Desktop: clicking anywhere outside the inspect panel resets it to yourself. This runs on the document's
@@ -359,6 +387,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     const next = nextInStack(view, selected, action);
     if (next) select({ kind: "item", id: next.id });
     if (action.type === "access") {
+      terminalOpener.current = document.activeElement;
       openTerminal(action.equipment, submitted);
       // A turret takes over the room view, so a phone shows it (it may be accessed from the inspect tab).
       if (mobile && view.roomEquipment.some((e) => e.id === action.equipment && e.type === "TURRET_COMMAND")) showPanel("room");
@@ -460,8 +489,22 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     }
     select(t && hasSelection && sameTarget(target, t) ? null : t);
   };
+  // Lying in bed closes it: no terminal can be used from a bed (owner, 2026-12-02).
+  const terminal =
+    terminalId && you.lyingIn === undefined && view.actions.some((o) => o.action.type === "access" && o.action.equipment === terminalId)
+      ? view.roomEquipment.find((e) => e.id === terminalId) ?? null
+      : null;
+  /** At a turret: it takes over the room view (TurretCockpit.tsx) instead of opening a window. */
+  const turret = terminal?.type === "TURRET_COMMAND" && view.hunters.turrets ? terminal : null;
+  /** Every other terminal opens in the room view's panel. */
+  const roomTerminal = observer || turret ? null : terminal;
   // Which room view overlay is open (inventory, notes or the minimap), and Escape's back-out order (#582).
-  const { focus, setFocus, closeFocused, openChange, holdEscape } = useRoomFocus({ active: hasSelection, back: () => setSelected(null) }, { active: pan !== null, back: () => setPan(null) });
+  const { focus, setFocus, closeFocused, openChange, holdEscape } = useRoomFocus(
+    { active: roomWindow !== null, back: closeWindow },
+    { active: roomTerminal !== null, back: leaveTerminal },
+    { active: hasSelection, back: () => setSelected(null) },
+    { active: pan !== null, back: () => setPan(null) },
+  );
   const mapOpen = focus === "map";
   /** A phone's room view is too narrow for the full ID card: beside the minimap (`narrow`), or as things are now (`smallCard`). */
   const { narrow, smallCard } = useCompactRoom(roomViewRef, mobile, mapOpen, !observer && you.alive);
@@ -477,6 +520,29 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     setWasAboardCraft(aboardCraft);
     if (aboardCraft) showPanel("room");
   }
+  // Something else takes over the room view (death, a coma, a craft, a turret, being lost): a text window left open would cover it.
+  const sceneTaken = !observer && (!you.alive || comatose || inCockpit || inExpeditionScreen || turret !== null);
+  const [wasSceneTaken, setWasSceneTaken] = useState(sceneTaken);
+  if (wasSceneTaken !== sceneTaken) {
+    setWasSceneTaken(sceneTaken);
+    if (sceneTaken) setRoomWindow(null);
+  }
+  // Opening a terminal in the room view shows it, whichever tab the action was on and whatever was open.
+  const roomTerminalId = roomTerminal?.id;
+  const [lastRoomTerminal, setLastRoomTerminal] = useState(roomTerminalId);
+  if (lastRoomTerminal !== roomTerminalId) {
+    setLastRoomTerminal(roomTerminalId);
+    if (roomTerminalId !== undefined) {
+      setRoomWindow(null);
+      showPanel("room");
+    }
+  }
+  // So does opening a text window, over a terminal if you are at one.
+  const openWindowStable = useStable((content: RoomWindow) => {
+    windowOpener.current = { panel, button: document.activeElement };
+    setRoomWindow((old) => ({ content, key: (old?.key ?? 0) + 1 }));
+    showPanel("room");
+  });
   const openPostGame = () => {
     setPostGameOpen(true);
     showPanel("room");
@@ -584,10 +650,10 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     }),
     [channelCreateStable, channelInviteStable, channelRenameStable, channelLeaveStable, channelPostPlanStable, channelPlanActionStable],
   );
-  const sharePlanetStable = useStable((planet: string, sectors: Parameters<NonNullable<Parameters<typeof TerminalDialog>[0]["onSharePlanet"]>>[1], text: string) =>
+  const sharePlanetStable = useStable((planet: string, sectors: Parameters<NonNullable<Parameters<typeof TerminalBody>[0]["onSharePlanet"]>>[1], text: string) =>
     noticeSuccess(request({ type: "sharePlanet", planet, sectors, text }), t(($) => $.astro.sharedToast)),
   );
-  const sharePlantsStable = useStable((plants: Parameters<NonNullable<Parameters<typeof TerminalDialog>[0]["onSharePlants"]>>[0], text: string) =>
+  const sharePlantsStable = useStable((plants: Parameters<NonNullable<Parameters<typeof TerminalBody>[0]["onSharePlants"]>>[0], text: string) =>
     noticeSuccess(request({ type: "sharePlants", plants, text }), t(($) => $.botanyTerminal.sharedToast)),
   );
   const sharePilgredStable = useStable((percent: number, text: string) =>
@@ -636,15 +702,6 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     // The full map, where the phone is narrow. The minimap stands on end on every phone.
     vertical: narrow,
   };
-
-  // Lying in bed closes it: no terminal can be used from a bed (owner, 2026-12-02).
-  const terminal =
-    terminalId && you.lyingIn === undefined && view.actions.some((o) => o.action.type === "access" && o.action.equipment === terminalId)
-      ? view.roomEquipment.find((e) => e.id === terminalId) ?? null
-      : null;
-  /** At a turret: it takes over the room view (TurretCockpit.tsx) instead of opening a window. */
-  const turret = terminal?.type === "TURRET_COMMAND" && view.hunters.turrets ? terminal : null;
-
   /** Phones: the ship's resources, beside the minimap and the full map (a desktop's are in the top bar). */
   const shipCounters = useMemo(
     () => (mobile && view.ship ? <ShipCounters ship={view.ship} hunters={view.hunters} alerts={view.alerts} /> : null),
@@ -656,6 +713,22 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   const freeMove = !selfless && you.alive && view.movement.mpPerMove === 0;
   /** The bottom panel's outline: red on fire, Mush pink on a spore trap or Fairy Ring, else human-skill blue while leaving is free. */
   const panelState = !inRoom ? "" : seen.roomOnFire ? " alert" : seen.roomTrapped || seen.roomFairyRing ? " trapped" : freeMove ? " helped" : "";
+  // The tabs that switch between the inventory, the map and the text window or terminal that shows when neither is open over it.
+  const underneath = roomWindow ? "window" : roomTerminal ? "terminal" : null;
+  const tabbedFocus = focus === "inventory" || focus === "map" ? focus : focus === "none" ? underneath : null;
+  const windowContent = roomWindow?.content;
+  const hasInventory = observer || you.alive;
+  const hasMap = !inExpeditionScreen;
+  const hasTerminalTab = underneath === "terminal";
+  const panelTabs = useMemo(
+    (): PanelTabsState => ({
+      shown: tabbedFocus,
+      available: { terminal: hasTerminalTab, map: hasMap, inventory: hasInventory },
+      window: windowContent ? windowTab(windowContent, t) : null,
+      open: (next) => setFocus(next === "terminal" || next === "window" ? "none" : next),
+    }),
+    [tabbedFocus, hasTerminalTab, windowContent, hasMap, hasInventory, setFocus, t],
+  );
 
   // The phone's back button (#847): one level up on the panel on screen, never something that isn't showing. With nothing left to
   // back out of on Inspect or the iTrackie, it goes to the Room tab.
@@ -668,7 +741,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   /** The scene (or the Icarus panel) shows the selection; a cockpit, a turret, being lost and death don't. */
   const selectionShown = observer || (you.alive && !inCockpit && !turret && !isLost && !inSpace);
   const reportBackStep = useBackButton(mobile && !comatose ? panel : null, {
-    room: endShown ? null : overlayShown ? closeFocused : selectionShown ? deselect : null,
+    room: endShown ? null : overlayShown ? closeFocused : roomWindow ? closeWindow : roomTerminal ? leaveTerminal : selectionShown ? deselect : null,
     inspect: deselect,
   }, mobile, () => showPanel("room"));
 
@@ -678,27 +751,11 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     <ReplayHudProvider value={replayHud}>
     <BackdropContext value={mobile ? null : backdrop}>
     <MentionsProvider view={view} observer={observer}>
+    <OpenRoomWindow value={openWindowStable}>
     <main className="game" ref={mainRef}>
       {!mobile && <SpaceBackdrop ref={setBackdrop} ftl={view.launched !== null} />}
       <Announcer />
       {!observer && !comatose && <WakeUpAnnouncement waking={waking} text={t(($) => $.wake.ready, { day: view.day, cycle: view.cycleOfDay, room: names.room(you.room) })} />}
-      {!observer && !comatose && (
-        <TerminalDialog
-          terminal={turret ? null : terminal}
-          view={view}
-          onAction={actStable}
-          onClose={closeTerminal}
-          selected={target}
-          onSelect={selectStable}
-          onSharePlanet={sharePlanetStable}
-          onSharePlants={sharePlantsStable}
-          onSharePilgred={sharePilgredStable}
-          onShareProjects={shareProjectsStable}
-          onShareTrade={shareTradeStable}
-          onScheduleMinigame={readOnly || watching ? undefined : scheduleMinigameStable}
-          onCancelMinigame={readOnly || watching ? undefined : cancelMinigameStable}
-        />
-      )}
       {!observer && <LaunchDialog action={pendingLaunch} view={view} onSend={performStable} onCancel={cancelLaunch} />}
       {!observer && pendingDismantle && <DismantleDialog action={pendingDismantle} view={view} onSend={performStable} onCancel={cancelDismantle} />}
       {!observer && <LandingWarningDialog warning={landingGate.held?.warning ?? null} onAnswer={landingGate.answer} />}
@@ -744,8 +801,8 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
               onDeselect={hasSelection ? deselectStable : undefined}
               onKube={kube}
               onSpawnBot={spawnBot}
-              onRenameItem={watching || onCamera ? undefined : renameItemStable}
-              onAnnounce={readOnly || watching ? undefined : announceStable}
+              canRenameItems={!watching && !onCamera}
+              canAnnounce={!readOnly && !watching}
               minigameHandlers={readOnly || watching ? undefined : minigameHandlers}
               onSelect={selectStable}
             />
@@ -768,6 +825,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
         </OpenTrackerContext.Provider>
           }
         >
+          <PanelTabsContext value={panelTabs}>
           <div className="room-view" ref={roomViewRef}>
             {!observer && !you.alive ? (
               <DeathNotice view={view} watchId={readOnly || postGame === null ? undefined : replayId} />
@@ -847,7 +905,37 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                 <AlertBar ship={view.ship} hunters={view.hunters} alerts={view.alerts} solLinked={view.comms.linked} lost={view.lost} />
               </div>
             )}
-            {/* A terminal's window draws the card itself, over it (TerminalDialog). */}
+            {roomTerminal && (
+              <TerminalOverlay
+                key={roomTerminal.id}
+                terminal={roomTerminal}
+                view={view}
+                open={focus === "none" && !roomWindow}
+                onScreen={!mobile || panel === "room"}
+                onAction={actStable}
+                onClose={leaveTerminal}
+                onSharePlanet={sharePlanetStable}
+                onSharePlants={sharePlantsStable}
+                onSharePilgred={sharePilgredStable}
+                onShareProjects={shareProjectsStable}
+                onShareTrade={shareTradeStable}
+                onScheduleMinigame={readOnly || watching ? undefined : scheduleMinigameStable}
+                onCancelMinigame={readOnly || watching ? undefined : cancelMinigameStable}
+              />
+            )}
+            {roomWindow && (
+              <RoomWindowOverlay
+                key={roomWindow.key}
+                window={roomWindow.content}
+                open={focus === "none"}
+                onClose={closeWindow}
+                onAction={actStable}
+                onRenameItem={renameItemStable}
+                onAnnounce={announceStable}
+                hasAnnouncement={view.announcement !== null}
+              />
+            )}
+            {/* A terminal draws the card itself, over it (TerminalOverlay). */}
             {!observer && you.alive && !readOnly && !watching && (!terminal || turret) && <TipCard view={view} />}
             {/* Before the overlays, so an open one's panel draws over it (#727). */}
             {inRoom && <ZoomControls zoom={zoom} onZoom={setZoom} onRecenter={pan ? recenterStable : undefined} />}
@@ -896,6 +984,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
               </div>
             ) : null}
           </div>
+          </PanelTabsContext>
           {/* The bottom panel, one card under the room view, which fills what it leaves: the band over your ID card (on a phone the small
               one, where the full one leaves no space for the map, useCompactRoom), and the minimap in a column of its own. Its outline is
               amber, or the colour of what is going on in the room (panelState). Not in the Icarus or while lost (owner, 2026-11-20,
@@ -928,6 +1017,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
       {mobile && !comatose && <BottomNav panel={panel} onChange={showPanelStable} view={view} />}
       {transport && <div className="game-transport">{transport}</div>}
     </main>
+    </OpenRoomWindow>
     </MentionsProvider>
     </BackdropContext>
     </ReplayHudProvider>

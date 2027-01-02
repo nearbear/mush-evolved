@@ -1,16 +1,15 @@
-// The window opened by accessing a terminal. Blank for now except the research lab, which lists the researches, NERON's
+// What an accessed terminal shows, in the room view's panel (TerminalOverlay.tsx). Blank for now except the research lab, which lists the researches, NERON's
 // core, which lists the NERON projects in the same list, the Astro terminal, which lists your planets, PILGRED, which
 // shows its repair, the Command terminal, which shows the heading and lets the Commander steer (ShipNavigation.tsx) and go home once PILGRED works, the Com
 // center (CommsCenter.tsx), and NERON's BIOS (BiosTerminal.tsx).
-// A turret opens no window: it takes over the room view (TurretCockpit.tsx).
+// A turret has none: it takes over the room view (TurretCockpit.tsx).
 // Open/closed is UI state held by GameView; the server only validates the access action.
 
 import { useSubmitState, type Submitted } from "../reliableSubmit.ts";
 import { SubmitError } from "./SubmitError.tsx";
-import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
 import { Tabs } from "@base-ui/react/tabs";
-import React, { memo, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { RichText } from "../emotes/Emote.tsx";
 import { dynamicKey } from "../i18n/dynamicKey.ts";
 import {
@@ -42,7 +41,6 @@ import {
   type RelayTargetView,
   type SharedPlantRow,
   type SkillId,
-  type Target,
 } from "@mush2/shared";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -53,18 +51,12 @@ import { ActionLabel } from "./ActionLabel.tsx";
 import { useDialogBack } from "./backButton.ts";
 import { ActionButton } from "./ActionButton.tsx";
 import { ConsumeEffects } from "./ConsumeEffects.tsx";
-import { InventoryPanel } from "./InventoryPanel.tsx";
-import { InventoryToggle } from "./InventoryOverlay.tsx";
-import { measureBand } from "./RoomOverlay.tsx";
 import { gainHint, hasContributions, openSessionShare, RelayDetails, RelayLines } from "./RelayDetails.tsx";
 import { useSharedBy } from "./trackers.ts";
 import { BiosTerminal } from "./BiosTerminal.tsx";
 import { CommsCenter } from "./CommsCenter.tsx";
 import { TerminalCollapsible } from "./TerminalCollapsible.tsx";
-import { TerminalFrame } from "./TerminalFrame.tsx";
 import { useLazyPopup } from "./lazyPopup.ts";
-import { terminalLogin } from "./terminalUsername.ts";
-import { TipCard } from "./TipCard.tsx";
 import { PlanetList } from "./PlanetList.tsx";
 import { ProgressButton, ProgressWork, TallProgressBar } from "./ProgressWork.tsx";
 import { SkillIcon } from "./SkillIcon.tsx";
@@ -76,17 +68,11 @@ import "./dialogs.css";
 import "./terminal.css";
 import "./projectTiles.css";
 import { TerminalTabList } from "./TerminalTabList.tsx";
-import { sameTarget } from "./targets.ts";
-import { sameViewExceptSpots } from "./viewCompare.ts";
 
 interface Props {
   terminal: EquipmentView | null;
   view: PlayerView;
   onAction: (action: Action) => void;
-  onClose: () => void;
-  /** The inventory opened from the terminal: what is selected, and selecting a tile (as in the room view's). */
-  selected?: Target;
-  onSelect?: (target: Target | null) => void;
   /** Shares a planet in the Astrophysics feature, from the Astro terminal. */
   onSharePlanet?: (planet: string, sectors: (PlanetTag | null)[], text: string) => Submitted;
   /** Shares the greenhouse plant status in the Botany feature, from the Hydroponics center. */
@@ -103,178 +89,7 @@ interface Props {
   onCancelMinigame?: () => Submitted;
 }
 
-export const TerminalDialog = memo(function TerminalDialog({ terminal, view, onAction, onClose, selected, onSelect, onSharePlanet, onSharePlants, onSharePilgred, onShareProjects, onShareTrade, onScheduleMinigame, onCancelMinigame }: Props) {
-  const { t } = useTranslation();
-  const names = useNames();
-  const mobile = useMobile();
-  const titleId = useId();
-  const inventoryId = useId();
-  // The inventory stays usable from a terminal (owner, 2026-11-25): its sack is on the title row on a phone, and over
-  // the backdrop where the room view has it on desktop; it opens over the terminal's body. Shut for each terminal.
-  const [inventoryOpen, setInventoryOpen] = useState(false);
-  const [openFor, setOpenFor] = useState(terminal?.id);
-  if (openFor !== terminal?.id) {
-    setOpenFor(terminal?.id);
-    setInventoryOpen(false);
-  }
-  const sackRef = useRef<HTMLButtonElement>(null);
-  const closeInventory = () => {
-    setInventoryOpen(false);
-    sackRef.current?.focus({ preventScroll: true });
-  };
-  // The phone's back button, as Escape: the inventory first, then the terminal (its inner screens add their own step).
-  useDialogBack(terminal ? onClose : null);
-  useDialogBack(terminal && inventoryOpen ? closeInventory : null);
-  const inventoryRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (inventoryOpen) inventoryRef.current?.focus({ preventScroll: true });
-  }, [inventoryOpen]);
-  const sackSpot = useRoomSackSpot(terminal !== null && !mobile && view.you.alive);
-  const canInventory = view.you.alive && selected !== undefined && onSelect !== undefined;
-  // Over the room view, under its corner buttons, so the sack stays usable;
-  // over the terminal's body only when the room view isn't on screen (a phone's other tabs).
-  const inventorySpot = useRoomInventorySpot(terminal !== null && canInventory && inventoryOpen);
-  // A press on the terminal outside the inventory (and its sack) shuts the inventory and leaves the terminal open.
-  useEffect(() => {
-    if (!inventoryOpen) return;
-    const onPress = (e: PointerEvent) => {
-      const target = e.target instanceof Node ? e.target : null;
-      if (!target || inventoryRef.current?.contains(target) || sackRef.current?.contains(target)) return;
-      if (target instanceof Element ? target.closest(".terminal-popup") : target.parentElement?.closest(".terminal-popup")) setInventoryOpen(false);
-    };
-    document.addEventListener("pointerdown", onPress);
-    return () => document.removeEventListener("pointerdown", onPress);
-  }, [inventoryOpen]);
-  const inventory = canInventory && inventoryOpen && (
-    <section
-      ref={inventoryRef}
-      id={inventoryId}
-      tabIndex={-1}
-      className={inventorySpot ? "panel inventory-popup terminal-inventory" : "panel inventory-popup"}
-      style={inventorySpot}
-      aria-label={t(($) => $.inventory.button)}
-    >
-      <InventoryPanel view={view} selected={selected} onAction={onAction} onSelect={onSelect} onClose={closeInventory} />
-    </section>
-  );
-  const sack = canInventory && (
-    <InventoryToggle
-      ref={sackRef}
-      view={view}
-      open={inventoryOpen}
-      glow={!inventoryOpen && selected.kind === "item"}
-      controls={inventoryOpen ? inventoryId : undefined}
-      onClick={() => setInventoryOpen((o) => !o)}
-    />
-  );
-  return (
-    <Dialog.Root
-      open={terminal !== null}
-      onOpenChange={(open, details) => {
-        if (open) return;
-        // Escape shuts the inventory first, then the terminal.
-        if (inventoryOpen && details.reason === "escape-key") {
-          closeInventory();
-          return;
-        }
-        onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="modal-backdrop" />
-        <Dialog.Popup className="modal-popup terminal-popup kit-panel" aria-labelledby={titleId}>
-          {terminal && (
-            <TerminalFrame
-              key={terminal.id}
-              name={names.equipment(terminal.type)}
-              type={terminal.type}
-              login={terminalLogin(terminal.type, view, terminal.id)}
-              onClose={onClose}
-              titleId={titleId}
-              actions={mobile ? sack : undefined}
-              overlay={inventory && !inventorySpot ? inventory : undefined}
-            >
-              <TerminalBody terminal={terminal} view={view} onAction={onAction} onSharePlanet={onSharePlanet} onSharePlants={onSharePlants} onSharePilgred={onSharePilgred} onShareProjects={onShareProjects} onShareTrade={onShareTrade} onScheduleMinigame={onScheduleMinigame} onCancelMinigame={onCancelMinigame} />
-            </TerminalFrame>
-          )}
-          {/* The room's tip card is behind the backdrop, so GameView leaves it out while this one shows. */}
-          {terminal && view.you.alive && <TipCard view={view} terminal={terminal.type} />}
-          {inventorySpot && inventory}
-          {!mobile && sack && sackSpot && (
-            <div className="terminal-sack" style={sackSpot}>
-              {sack}
-            </div>
-          )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}, (a, b) => {
-  if (a.terminal === null && b.terminal === null) return true;
-  return (
-    a.terminal === b.terminal &&
-    a.onAction === b.onAction &&
-    a.onClose === b.onClose &&
-    a.onSelect === b.onSelect &&
-    a.onSharePlanet === b.onSharePlanet &&
-    a.onSharePlants === b.onSharePlants &&
-    a.onSharePilgred === b.onSharePilgred &&
-    a.onShareProjects === b.onShareProjects &&
-    a.onShareTrade === b.onShareTrade &&
-    a.onScheduleMinigame === b.onScheduleMinigame &&
-    a.onCancelMinigame === b.onCancelMinigame &&
-    (a.selected === b.selected || (a.selected !== undefined && b.selected !== undefined && sameTarget(a.selected, b.selected))) &&
-    sameViewExceptSpots(a.view, b.view)
-  );
-});
-
-/**
- * Desktop: where the room view's sack is on screen, so the terminal can draw its own over the backdrop at the same spot.
- * The page doesn't scroll under a modal, so it moves only when the window resizes.
- */
-function useRoomSackSpot(active: boolean): CSSProperties | undefined {
-  const [spot, setSpot] = useState<{ left: number; top: number }>();
-  useLayoutEffect(() => {
-    if (!active) return;
-    const measure = () => {
-      const sack = document.querySelector(".room-view .inventory-toggle");
-      const box = sack && sack.getClientRects().length > 0 ? sack.getBoundingClientRect() : null;
-      setSpot((old) => (box ? (old?.left === box.left && old.top === box.top ? old : { left: box.left, top: box.top }) : undefined));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [active]);
-  return active ? spot : undefined;
-}
-
-/**
- * The room view's space under its corner buttons (measureBand), as a fixed position, or undefined when the
- * room view isn't shown. The page doesn't scroll under a modal, so it moves only when the window resizes.
- */
-function useRoomInventorySpot(active: boolean): CSSProperties | undefined {
-  const [spot, setSpot] = useState<{ top: number; bottom: number; left: number; right: number }>();
-  useLayoutEffect(() => {
-    if (!active) return;
-    const measure = () => {
-      const room = document.querySelector(".room-view");
-      const band = room && measureBand(room);
-      if (!room || !band) return setSpot(undefined);
-      const box = room.getBoundingClientRect();
-      const page = document.documentElement;
-      const next = { top: box.top + band.top, bottom: page.clientHeight - box.bottom + band.bottom, left: box.left, right: page.clientWidth - box.right };
-      setSpot((old) => (old && old.top === next.top && old.bottom === next.bottom && old.left === next.left && old.right === next.right ? old : next));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [active]);
-  if (!active || !spot) return undefined;
-  // The room view's own 0.5rem side margins (inventory.css), kept in rem so they follow the UI scale.
-  return { top: spot.top, bottom: spot.bottom, left: `calc(${spot.left}px + 0.5rem)`, right: `calc(${spot.right}px + 0.5rem)` };
-}
-
-type ListProps = Omit<Props, "onClose"> & { terminal: EquipmentView };
+type ListProps = Props & { terminal: EquipmentView };
 /** A list that is also a tracker (#674): with no terminal it is read-only, offering nothing (no tabs, buttons or checklists). */
 type ScreenProps = Omit<ListProps, "terminal"> & { terminal: EquipmentView | null };
 

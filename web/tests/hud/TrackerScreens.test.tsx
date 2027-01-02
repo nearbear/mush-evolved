@@ -39,7 +39,7 @@ await loadGameLocale();
 import { saveThreadsTab } from "../../src/threadsTab.ts";
 import { ITrackie } from "../../src/hud/ITrackie.tsx";
 import { TrackersOverlay } from "../../src/hud/TrackersOverlay.tsx";
-import { FinalResearchScreen, TerminalBody } from "../../src/hud/TerminalDialog.tsx";
+import { FinalResearchScreen, TerminalBody } from "../../src/hud/TerminalBody.tsx";
 import { OpenTrackerContext, type TrackedFeature } from "../../src/hud/trackers.ts";
 import { SAMPLE_SEAT, sampleState, sampleView } from "../../src/designKit/sampleView.ts";
 

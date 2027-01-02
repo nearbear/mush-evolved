@@ -17,7 +17,7 @@ vi.hoisted(() => {
 
 import i18n, { loadGameLocale } from "../../src/i18n/index.ts";
 await loadGameLocale();
-import { ProjectScreen, TerminalBody } from "../../src/hud/TerminalDialog.tsx";
+import { ProjectScreen, TerminalBody } from "../../src/hud/TerminalBody.tsx";
 import { projectSessionSamples, SESSION_PROJECT, terminalSamples } from "../../src/designKit/samples.ts";
 import { sampleState, sampleView } from "../../src/designKit/sampleView.ts";
 

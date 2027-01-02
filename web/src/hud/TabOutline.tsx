@@ -27,35 +27,37 @@ interface Box {
 
 /**
  * The outline's centreline, clockwise from the card's top-left corner. `cut` is the card's bottom corner cut and `radius`
- * its top-right corner radius (cut-card.css); `tab` is the selected tab, whose bottom overlaps the card's top.
+ * its top-right corner radius (cut-card.css); `tabs` are the selected tabs, left to right, whose bottoms overlap the card's top.
  * `unit` scales the 3px band (1px edge, 1px gold, 1px edge) with the UI scale, snapped to device pixels.
  */
-export function outlinePath(card: Box, tab: Box | null, cut: number, radius: number, shape: TabShape = "round", unit = 1): string {
+export function outlinePath(card: Box, tabs: Box[], cut: number, radius: number, shape: TabShape = "round", unit = 1): string {
   const { left: l, top: t, right: r, bottom: b } = card;
   const d = 1.5 * unit;
   const diag = d * Math.SQRT2 - d;
   const f = (n: number) => +n.toFixed(2);
   const p: string[] = [`M${f(l + d)} ${f(t + d)}`];
-  if (tab && shape === "cut") {
-    const c = TAB_CUT + diag;
-    p.push(
-      `L${f(tab.left + d)} ${f(t + d)}`,
-      `L${f(tab.left + d)} ${f(tab.top + c)}`,
-      `L${f(tab.left + c)} ${f(tab.top + d)}`,
-      `L${f(tab.right - c)} ${f(tab.top + d)}`,
-      `L${f(tab.right - d)} ${f(tab.top + c)}`,
-      `L${f(tab.right - d)} ${f(t + d)}`,
-    );
-  } else if (tab) {
-    const tr = Math.max(TAB_RADIUS - d, 0);
-    p.push(
-      `L${f(tab.left + d)} ${f(t + d)}`,
-      `L${f(tab.left + d)} ${f(tab.top + TAB_RADIUS)}`,
-      `A${tr} ${tr} 0 0 1 ${f(tab.left + TAB_RADIUS)} ${f(tab.top + d)}`,
-      `L${f(tab.right - TAB_RADIUS)} ${f(tab.top + d)}`,
-      `A${tr} ${tr} 0 0 1 ${f(tab.right - d)} ${f(tab.top + TAB_RADIUS)}`,
-      `L${f(tab.right - d)} ${f(t + d)}`,
-    );
+  for (const tab of tabs) {
+    if (shape === "cut") {
+      const c = TAB_CUT + diag;
+      p.push(
+        `L${f(tab.left + d)} ${f(t + d)}`,
+        `L${f(tab.left + d)} ${f(tab.top + c)}`,
+        `L${f(tab.left + c)} ${f(tab.top + d)}`,
+        `L${f(tab.right - c)} ${f(tab.top + d)}`,
+        `L${f(tab.right - d)} ${f(tab.top + c)}`,
+        `L${f(tab.right - d)} ${f(t + d)}`,
+      );
+    } else {
+      const tr = Math.max(TAB_RADIUS - d, 0);
+      p.push(
+        `L${f(tab.left + d)} ${f(t + d)}`,
+        `L${f(tab.left + d)} ${f(tab.top + TAB_RADIUS)}`,
+        `A${tr} ${tr} 0 0 1 ${f(tab.left + TAB_RADIUS)} ${f(tab.top + d)}`,
+        `L${f(tab.right - TAB_RADIUS)} ${f(tab.top + d)}`,
+        `A${tr} ${tr} 0 0 1 ${f(tab.right - d)} ${f(tab.top + TAB_RADIUS)}`,
+        `L${f(tab.right - d)} ${f(t + d)}`,
+      );
+    }
   }
   const cr = Math.max(radius - d, 0);
   p.push(
@@ -125,9 +127,9 @@ export function TabOutline({ shape = "round", line }: Props) {
       const px = window.devicePixelRatio || 1;
       const snap = (x: number, origin: number) => Math.round(x * px) / px - origin;
       // A tab row that scrolls sideways (tabs.css, the notes) can hide part of the selected tab: outline only what shows.
-      const clip = selected?.closest('[role="tablist"]');
-      const strip = clip && clip.scrollWidth <= clip.clientWidth ? clip.parentElement : clip;
-      const tab = selected && (() => {
+      const visibleBox = (selected: Element): Box | null => {
+        const clip = selected.closest('[role="tablist"]');
+        const strip = clip && clip.scrollWidth <= clip.clientWidth ? clip.parentElement : clip;
         const b = selected.getBoundingClientRect();
         let left = b.left;
         let right = b.right;
@@ -138,7 +140,11 @@ export function TabOutline({ shape = "round", line }: Props) {
         }
         if (right - left < 2 * TAB_CUT) return null;
         return { left: snap(left, o.left), top: b.top - o.top, right: snap(right, o.left), bottom: b.bottom - o.top };
-      })();
+      };
+      // A room view panel has a second row of tabs on the right (panelTabs.tsx), with a selected one of its own.
+      const selectedRight = root.querySelector('.panel-tabs [role="tab"][aria-selected="true"]');
+      const selectedTabs = new Set([selected, selectedRight].filter((e) => e !== null));
+      const tabs = [...selectedTabs].map(visibleBox).filter((box) => box !== null);
       const box = rel(card);
       const top = line ? root.querySelector(line) : null;
       if (top) {
@@ -150,9 +156,9 @@ export function TabOutline({ shape = "round", line }: Props) {
       // cut-card.css's --c: the panel's cut less the padding's share of it, to a whole pixel; none when the panel is square (phones).
       const cut = Math.max(0, Math.round(parseFloat(panel.getPropertyValue("--cut")) - parseFloat(panel.getPropertyValue("--pad")) * 0.5858));
       const radius = parseFloat(getComputedStyle(card).borderTopRightRadius) || 0;
-      const badge = shape === "cut" && tab ? selected?.querySelector(".tab-badge") : null;
+      const badge = shape === "cut" && tabs.length > 0 ? selected?.querySelector(".tab-badge") : null;
       svg.style.clipPath = badge ? badgeGap(rel(badge)) : "";
-      const d = outlinePath(box, tab, cut, radius, shape, unit);
+      const d = outlinePath(box, tabs, cut, radius, shape, unit);
       edge?.setAttribute("d", d);
       edge?.setAttribute("stroke-width", String(3 * unit));
       gold?.setAttribute("d", d);

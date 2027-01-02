@@ -232,10 +232,10 @@ async function desktopSteps(page: Page, step: Step): Promise<void> {
     await page.getByRole("button", { name: /^Inventory/ }).click();
     const inventory = page.locator(".item-zone");
     // Tiles are drag-and-drop; a selected tile's Take is on the Inspect panel.
-    const mine = inventory.filter({ hasText: "Inventory" }).locator(".item-tile:not(.empty)");
+    const mine = page.locator(".item-zone[data-zone=inventory]").locator(".item-tile:not(.empty)");
     const before = await mine.count();
     // Dev ships keep running, so earlier runs may have taken everything here.
-    const floor = inventory.filter({ hasText: "In this room" }).locator(".item-tile");
+    const floor = page.locator(".item-zone[data-zone=room]").locator(".item-tile");
     await inventory.first().waitFor();
     if (!(await floor.count())) throw new Skip("nothing on the floor to take");
     await floor.first().click();

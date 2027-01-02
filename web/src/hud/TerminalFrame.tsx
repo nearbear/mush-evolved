@@ -1,12 +1,10 @@
-// The frame every terminal shares: the cut card with a title bar (the terminal's name, with any actions and close on its
-// row, over a cosmetic login, with the icon beside that), which stays put, then the terminal's own content, which scrolls (a tabbed terminal's panels scroll
-// under its tabs instead), and the gold outline (TabOutline), which starts at the tab line under the title bar.
-// Pure props, no game state and no dialog context, so the design kit can show it on its own: TerminalDialog works out
-// the login (terminalLogin in terminalUsername.ts) and labels its popup with `titleId`. Terminals supply only their body.
-// Put it inside a `.terminal-popup.kit-panel` (the dialog's popup, or a stand-in on the design kit page); TabOutline
-// measures that element. Remount it per terminal (`key`) so the outline starts fresh.
+// A terminal's card: the title bar (its name over a cosmetic login, with the icon beside that), which stays put, then the terminal's own
+// content, which scrolls (a tabbed terminal's panels scroll under its tabs instead). The game puts it in the room view's panel
+// (TerminalOverlay). TerminalFrame adds a × and the gold outline, for the design kit's stand-ins.
+// Pure props, no game state, so the design kit can show it on its own: the overlay works out the login (terminalLogin in
+// terminalUsername.ts). Terminals supply only their body.
 
-import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TabOutline } from "./TabOutline.tsx";
 import { useTabRowHeight } from "./useTabRowHeight.ts";
@@ -14,74 +12,48 @@ import type { TerminalLogin } from "./terminalUsername.ts";
 import "./dialogs.css";
 import "./terminal.css";
 
-interface Props {
+interface CardProps {
   /** The terminal's name, already translated. */
   name: string;
   /** The equipment type: picks the icon and corner art (terminal.css's `.terminal-<type>`). */
   type: string;
   login: TerminalLogin;
-  onClose: () => void;
-  /** The heading's id, for the dialog's aria-labelledby; one is made up when absent. */
-  titleId?: string;
-  /** Buttons on the title row, left of close (the phone's inventory sack). */
+  /** Buttons on the title row. */
   actions?: ReactNode;
-  /** A panel drawn over the body, under the title bar (the inventory, opened from a terminal). */
-  overlay?: ReactNode;
+  className?: string;
   children: ReactNode;
 }
 
-export function TerminalFrame({ name, type, login, onClose, titleId, actions, overlay, children }: Props) {
-  const { t } = useTranslation();
-  const ownId = useId();
+export function TerminalCard({ name, type, login, actions, className = "", children }: CardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const topRef = useRef<HTMLDivElement>(null);
-  const overlayTop = useOverlayTop(overlay != null, cardRef, topRef);
   useTabRowHeight(cardRef);
   return (
-    <>
-      <div ref={cardRef} className={`cut-card cut-top terminal-card outlined-card terminal-${type.toLowerCase()}`}>
-        <div ref={topRef} className="terminal-top">
-          <header className="dialog-header terminal-header terminal-frame-header">
-            <div className="terminal-title-row">
-              <h2 id={titleId ?? ownId} className="terminal-title">
-                {name}
-              </h2>
-              {actions}
-              <button type="button" className="dialog-header-close" aria-label={t(($) => $.terminal.close)} onClick={onClose} />
-            </div>
-            <span className="terminal-icon" aria-hidden="true" />
-            <LoginBanner login={login} />
-          </header>
-        </div>
-        <div className="terminal-body">{children}</div>
+    <div ref={cardRef} className={`cut-card terminal-card outlined-card terminal-${type.toLowerCase()} ${className}`}>
+      <div className="terminal-top">
+        <header className="dialog-header terminal-header terminal-frame-header">
+          <div className="terminal-title-row">
+            <h2 className="terminal-title">{name}</h2>
+            {actions}
+          </div>
+          <span className="terminal-icon" aria-hidden="true" />
+          <LoginBanner login={login} />
+        </header>
       </div>
-      <TabOutline shape="cut" line=".terminal-body" />
-      {overlay != null && (
-        <div className="terminal-overlay" style={overlayTop === undefined ? undefined : { top: overlayTop }}>
-          {overlay}
-        </div>
-      )}
-    </>
+      <div className="terminal-body">{children}</div>
+    </div>
   );
 }
 
-/**
- * The overlay's top inside the popup: the title bar's bottom (the tab line). The card is the title bar's offset parent
- * and the popup the card's, so the offsets add up; re-measured when the title bar resizes (the login wraps).
- */
-function useOverlayTop(shown: boolean, cardRef: RefObject<HTMLDivElement | null>, topRef: RefObject<HTMLDivElement | null>) {
-  const [top, setTop] = useState<number>();
-  useLayoutEffect(() => {
-    const card = cardRef.current;
-    const bar = topRef.current;
-    if (!shown || !card || !bar) return;
-    const measure = () => setTop(card.offsetTop + bar.offsetTop + bar.offsetHeight);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(bar);
-    return () => ro.disconnect();
-  }, [shown, cardRef, topRef]);
-  return top;
+/** Put it inside a `.terminal-popup.kit-panel`, which TabOutline measures. */
+export function TerminalFrame({ onClose, ...card }: Omit<CardProps, "actions" | "className"> & { onClose: () => void }) {
+  const { t } = useTranslation();
+  const close = <button type="button" className="dialog-header-close" aria-label={t(($) => $.terminal.close)} onClick={onClose} />;
+  return (
+    <>
+      <TerminalCard {...card} actions={close} className="cut-top" />
+      <TabOutline shape="cut" line=".terminal-body" />
+    </>
+  );
 }
 
 /** Purely cosmetic. */

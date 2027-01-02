@@ -184,7 +184,7 @@ export const MapOverlay = memo(function MapOverlay({ open, onOpenChange, ...map 
       open={open}
       onOpenChange={onOpenChange}
       panel={(closePanel) => (
-        <OverlayCard icon={TAB_ICONS.roomLog} label={label} onClose={closePanel}>
+        <OverlayCard icon={TAB_ICONS.roomLog} label={label} onClose={closePanel} tabOnRight>
           <MapPanel {...map} />
         </OverlayCard>
       )}

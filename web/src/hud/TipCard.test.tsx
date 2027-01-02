@@ -28,13 +28,13 @@ import { loadGameLocale } from "../i18n/index.ts";
 await loadGameLocale();
 import { signalsSample, terminalSamples } from "../designKit/samples.ts";
 import { resetTips, setTipsOn } from "../tips.ts";
-import { TerminalDialog } from "./TerminalDialog.tsx";
+import { TerminalOverlay } from "./TerminalOverlay.tsx";
 import { TipCard } from "./TipCard.tsx";
 
 const TITLE = "Finishing a project discards the others";
 const coreView = (): PlayerView => terminalSamples.find((s) => s.terminal.type === "NERON_CORE")!.view;
 const noop = () => {};
-const core = (view: PlayerView) => <TerminalDialog terminal={view.roomEquipment.find((e) => e.type === "NERON_CORE")!} view={view} onAction={noop} onClose={noop} />;
+const core = (view: PlayerView) => <TerminalOverlay open onScreen terminal={view.roomEquipment.find((e) => e.type === "NERON_CORE")!} view={view} onAction={noop} onClose={noop} />;
 const withProjects = (view: PlayerView, ids: string[]): PlayerView => {
   const entry = Object.values(view.relay.projects)[0]!;
   return { ...view, relay: { ...view.relay, projects: Object.fromEntries(ids.map((id) => [id, entry])) } };
@@ -46,11 +46,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("the tip card in a terminal's window", () => {
+describe("the tip card in a terminal", () => {
   it("hides the projects tip on ✕ until NERON's core's window is opened again", () => {
     const view = coreView();
     const first = render(core(view));
-    expect(screen.getByText(TITLE).closest(".terminal-popup")).toBeTruthy();
+    expect(screen.getByText(TITLE).closest(".room-terminal-popup")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss tip" }));
     expect(screen.queryByText(TITLE)).toBeNull();
     first.unmount();
@@ -86,16 +86,16 @@ describe("the tip card in a terminal's window", () => {
   it("shows the Sol tip in the Com center's window until the link is up", () => {
     const { view, terminal } = terminalSamples.find((s) => s.terminal.type === "COM_CENTER")!;
     const withLink = (linked: boolean): PlayerView => ({ ...view, comms: { ...view.comms, linked } });
-    const comms = (linked: boolean) => <TerminalDialog terminal={terminal} view={withLink(linked)} onAction={noop} onClose={noop} />;
+    const comms = (linked: boolean) => <TerminalOverlay open onScreen terminal={terminal} view={withLink(linked)} onAction={noop} onClose={noop} />;
     const { rerender } = render(comms(false));
-    expect(screen.getByText("Connect to Sol first").closest(".terminal-popup")).toBeTruthy();
+    expect(screen.getByText("Connect to Sol first").closest(".room-terminal-popup")).toBeTruthy();
     rerender(comms(true));
     expect(screen.queryByText("Connect to Sol first")).toBeNull();
   });
 
   it("names the transmitting rebel base and the Signals tab, both emphasised", () => {
     const { view, terminal } = signalsSample;
-    render(<TerminalDialog terminal={terminal} view={view} onAction={noop} onClose={noop} />);
+    render(<TerminalOverlay open onScreen terminal={terminal} view={view} onAction={noop} onClose={noop} />);
     const card = screen.getByText("Decode the rebel signal first").closest(".tip-card")!;
     const emphasised = [...card.querySelectorAll("strong.tip-key")].map((e) => e.textContent);
     expect(emphasised).toEqual(["Lost Children of Wolf", "Signals"]);

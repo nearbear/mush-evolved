@@ -52,7 +52,7 @@ const terminal = (name: string, seat: Seat = "human"): Screen => ({
     await selectInRoom(page, "equipment", name);
     await panel(page, size, "Inspect");
     await page.locator(".inspect-actions").getByRole("button", { name: /^Access/ }).click({ clickCount: 2 }); // actions take a double press
-    await page.locator(".terminal-popup").waitFor();
+    await page.locator(".room-terminal-popup").waitFor();
   },
 });
 
@@ -61,7 +61,7 @@ const commsMinigames = (seat: Seat, then: (page: Page) => Promise<void> = stay):
   seat,
   open: async (page, size) => {
     await terminal(COMS, seat).open(page, size);
-    await page.locator(".terminal-popup").getByRole("tab", { name: "Minigames" }).click();
+    await page.locator(".room-terminal-popup").getByRole("tab", { name: "Minigames" }).click();
     await then(page);
   },
 });
@@ -74,7 +74,7 @@ const postIt = (then: (page: Page) => Promise<void> = stay): Screen => ({
     await page.locator('.inventory-popup [data-zone="inventory"]').getByRole("button", { name: /Post-it/ }).first().click();
     await panel(page, size, "Inspect");
     await page.locator(".inspect-actions").getByRole("button", { name: "Read" }).click();
-    await page.locator(".document-popup").waitFor();
+    await page.locator(".room-terminal-popup").waitFor();
     await then(page);
   },
 });
@@ -284,7 +284,7 @@ export const SCREENS: Record<string, Screen> = {
   "comms-scheduled": commsMinigames("scheduled"),
   "post-it": postIt(),
   "post-it-report": postIt(async (page) => {
-    await page.locator(".document-popup").getByRole("button", { name: "Report a post-it" }).click();
+    await page.locator(".room-terminal-popup").getByRole("button", { name: "Report a post-it" }).click();
     await page.locator(".report-dialog").waitFor();
   }),
   // The ⋯ menu of a joke you were told.

@@ -382,13 +382,6 @@ li.research-item-blocked .research-progress {
 .progress-tab-list .terminal-tab {
   padding-inline: 12px;
 }
-/* The research lab and NERON core have a fourth tab, Unimplemented, on desktop only (it is left out below 1024px), so
-   their window is wider there to keep all four on one line in every language. */
-@media (min-width: 1024px) {
-  .modal-popup.terminal-popup:has(.unimplemented-tab-list) {
-    --modal-width: 34rem;
-  }
-}
 /* At the top of each progress-list tab panel: the research lab's basics section and spoil toggle (spaced as the Hydroponics center's). */
 .progress-intro {
   display: flex;

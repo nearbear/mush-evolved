@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { Dialog } from "@base-ui/react/dialog";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addSignal, type EquipmentView, viewFor } from "@mush2/shared";
+import { addSignal, viewFor } from "@mush2/shared";
 
 const media = vi.hoisted(() => {
   const media = { mobile: true };
@@ -30,7 +30,7 @@ import { useBackButton } from "../../src/hud/backButton.ts";
 import { ConfirmPanel } from "../../src/hud/ConfirmPanel.tsx";
 import { FramedDialog } from "../../src/hud/FramedDialog.tsx";
 import { SkillSlots } from "../../src/hud/SkillSlots.tsx";
-import { TerminalDialog } from "../../src/hud/TerminalDialog.tsx";
+import { setSinglePress } from "../../src/pressMode.ts";
 import { moveToEquipment, sampleState, sampleView } from "../../src/designKit/sampleView.ts";
 
 /** Lets the hook's timer and jsdom's asynchronous history run. */
@@ -66,7 +66,7 @@ afterEach(async () => {
 
 /** A game screen with something to go up from behind the dialogs. */
 function Page({ behind = null, phone = true, children }: { behind?: (() => void) | null; phone?: boolean; children: ReactNode }) {
-  useBackButton(phone ? "room" : null, { room: behind, inspect: null }, phone);
+  useBackButton(phone ? "room" : null, { room: behind, inspect: null }, phone, () => {});
   return <>{children}</>;
 }
 
@@ -185,33 +185,39 @@ describe("back with a dialog open", () => {
 });
 
 describe("back in a terminal", () => {
+  beforeEach(() => setSinglePress(true));
+  afterEach(() => setSinglePress(false));
+
   function comms() {
     const s = moveToEquipment(sampleState(), "COM_CENTER");
     s.titles.comms_officer = "p0";
     s.signals = { list: [], nextId: 1 };
     addSignal(s, "merchant", s.cycle + 4, { merchant: { kind: "transport", event: "HUMAN_VS_FUEL", deals: [{ give: [{ kind: "fuel", count: 1 }], receive: [{ kind: "item", item: "ration", count: 2 }] }] } });
-    const view = viewFor(s, "p0");
-    return { view, terminal: view.roomEquipment.find((e) => e.type === "COM_CENTER")! };
+    return viewFor(s, "p0");
   }
-  function Terminal({ closed }: { closed: () => void }) {
-    const [{ view, terminal }] = useState(comms);
-    const [open, setOpen] = useState<EquipmentView | null>(terminal);
-    return (
-      <Page>
-        <button type="button" onClick={() => setOpen(null)}>Walk away</button>
-        <TerminalDialog terminal={open} view={view} onAction={() => {}} selected={{ kind: "none" }} onSelect={() => {}} onClose={() => { closed(); setOpen(null); }} />
-      </Page>
-    );
+  const terminal = () => document.querySelector<HTMLElement>(".room-terminal-popup");
+  /** Opens the Com center from its Access button; returns a way to walk away from it. */
+  async function openComms() {
+    const el = (view: ReturnType<typeof comms>) => <GameView view={view} send={() => {}} onLeave={() => {}} />;
+    const { rerender } = render(el(comms()));
+    await settle();
+    const inRoom = [...document.querySelectorAll<HTMLElement>('[data-group="equipment"] button')];
+    await userEvent.click(inRoom.find((b) => /Com/i.test(b.textContent!))!);
+    await click(/^Access/);
+    expect(terminal()).not.toBeNull();
+    return async () => {
+      rerender(el(sampleView()));
+      await settle();
+    };
   }
 
-  it("goes from a signal's conversation to the list, then closes the terminal; tabs add no steps", async () => {
-    const closed = vi.fn();
-    render(<Terminal closed={closed} />);
-    await settle();
-    const tabs = screen.getAllByRole("tab");
-    const signals = screen.getByRole("tab", { name: /Signals/ });
+  it("goes from a signal's conversation to the list, closes the terminal, then deselects it; tabs add no steps", async () => {
+    await openComms();
+    const inTerminal = within(terminal()!);
+    const signals = inTerminal.getByRole("tab", { name: /Signals/ });
     const length = history.length;
-    for (const tab of [...tabs, signals]) await userEvent.click(tab);
+    const ownTabs = terminal()!.querySelectorAll<HTMLElement>(".terminal-tab-list [role=tab]");
+    for (const tab of [...ownTabs, signals]) await userEvent.click(tab);
     await settle();
     expect([history.length, at()]).toEqual([length, "game+"]);
     await userEvent.click(document.querySelector<HTMLElement>(".signal-list button")!);
@@ -219,30 +225,30 @@ describe("back in a terminal", () => {
     expect(document.querySelector(".signal-conversation")).not.toBeNull();
     await back();
     expect(document.querySelector(".signal-conversation")).toBeNull();
-    expect([closed.mock.calls.length, at()]).toEqual([0, "game+"]);
+    expect(terminal()).not.toBeNull();
     await back();
-    expect([closed.mock.calls.length, dialogs(), at()]).toEqual([1, 0, "game"]);
+    expect([terminal(), at()]).toEqual([null, "game+"]);
+    await back();
+    expect(at()).toBe("game");
   });
 
-  it("shuts the inventory over it first", async () => {
-    const closed = vi.fn();
-    render(<Terminal closed={closed} />);
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Inventory/ }));
+  it("shuts the inventory over it first, leaving a conversation under it alone", async () => {
+    await openComms();
+    await userEvent.click(within(terminal()!).getByRole("tab", { name: /Signals/ }));
+    await userEvent.click(document.querySelector<HTMLElement>(".signal-list button")!);
+    await userEvent.click(within(terminal()!).getByRole("tab", { name: "Inventory" }));
     await settle();
+    expect(document.querySelector(".inventory-popup")).not.toBeNull();
     await back();
     expect(document.querySelector(".inventory-popup")).toBeNull();
-    expect(closed).not.toHaveBeenCalled();
-    await back();
-    expect(closed).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".signal-conversation")).not.toBeNull();
   });
 
   it("leaves no press behind when you walk away", async () => {
-    render(<Terminal closed={() => {}} />);
-    await settle();
+    const walkAway = await openComms();
     expect(at()).toBe("game+");
-    await userEvent.click(screen.getByText("Walk away"));
-    await settle();
-    expect([dialogs(), at()]).toEqual([0, "game"]);
+    await walkAway();
+    expect([terminal(), at()]).toEqual([null, "game"]);
   });
 });
 

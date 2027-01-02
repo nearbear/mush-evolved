@@ -5,7 +5,7 @@ import { memo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNames } from "../i18n/names.ts";
 import type { CSSProperties, ReactNode } from "react";
-import { BLUEPRINTS, EXPO_PLAN_SKILL_IDS, EXPO_PLAN_SKILLS, expoPlanStatus, actionVisibility, CHARACTERS, ITEM_TYPES, isRenameableType, PROJECT_COMPLETE, PUBLIC, characterName, SUPER_CALC_EQUIPMENT, SUPERKUBE, type Action, type ActionOption, type CharacterId, type EquipmentView, type ItemId, type PlayerView, type ShipLayout, type Target } from "@mush2/shared";
+import { BLUEPRINTS, EXPO_PLAN_SKILL_IDS, EXPO_PLAN_SKILLS, expoPlanStatus, actionVisibility, CHARACTERS, ITEM_TYPES, isRenameableType, PROJECT_COMPLETE, PUBLIC, characterName, SUPER_CALC_EQUIPMENT, SUPERKUBE, type Action, type ActionOption, type CharacterId, type EquipmentView, type PlayerView, type ShipLayout, type Target } from "@mush2/shared";
 import { BROKEN_ICON, bustIcon, CHARGES_ICON, characterImage, SHIELD_ICON, WIKI_ICON, hostileSprite } from "../art/assets.ts";
 import { atlasUrl } from "../iso/shipLayout.ts";
 import { useDevicePixelRatio } from "../iso/useDevicePixelRatio.ts";
@@ -21,7 +21,7 @@ import { ItemIcon } from "./ItemIcon.tsx";
 import { useSectorName } from "./SectorIcon.tsx";
 import { Hint } from "./IconButton.tsx";
 import { RichText } from "../emotes/Emote.tsx";
-import { DocumentReader } from "./DocumentDialog.tsx";
+import { DocumentReader } from "./DocumentReader.tsx";
 import { SuperkubeOpener, type SendKube, type SpawnBot } from "./Superkube.tsx";
 import { ActionLabel } from "./ActionLabel.tsx";
 import { CharacterFigure } from "./CharacterFigure.tsx";
@@ -32,12 +32,9 @@ import { collapsePickers, CrewPickerDialog, isPickerAction, type PickerAction } 
 import { collapseThrowOut, ThrowOutDialog } from "./ThrowOutDialog.tsx";
 import { collapseCoup, CoupDialog } from "./CoupDialog.tsx";
 import { collapseWatch, WatchDialog } from "./WatchDialog.tsx";
-import { RenameItemDialog } from "./RenameItemDialog.tsx";
-import type { Submitted } from "../reliableSubmit.ts";
 import { AnnounceButton, announceSourceOf } from "./GeneralAnnouncement.tsx";
 import { canOpenMinigameOn, MinigameButton, type MinigameHandlers } from "./MinigamePanel.tsx";
-import { TellJokeDialog, type TellJoke } from "./TellJokeDialog.tsx";
-import { WritePostItDialog, type WritePostIt } from "./WritePostItDialog.tsx";
+import { useOpenRoomWindow, type TellJoke, type WritePostIt } from "./roomWindow.ts";
 import { ExpoPlanDialog, type ExpoPlan } from "./ExpoPlanDialog.tsx";
 import { useKeepFocus } from "./useKeepFocus.ts";
 import { RoleIcon, useReplayHud } from "./replayHud.tsx";
@@ -54,8 +51,8 @@ export const InspectPanel = memo(function InspectPanel({
   onDeselect,
   onKube,
   onSpawnBot,
-  onRenameItem,
-  onAnnounce,
+  canRenameItems = false,
+  canAnnounce = false,
   minigameHandlers,
   onSelect,
   observer = false,
@@ -67,18 +64,18 @@ export const InspectPanel = memo(function InspectPanel({
   layout?: ShipLayout;
   /** Already resolved against the view by the caller. */
   target: Target;
-  /** Does an action; a free-text dialog's returns its answer to come (#590). */
-  onAction: (action: Action) => Submitted;
+  /** Does an action. */
+  onAction: (action: Action) => void;
   /** Clears the selection; given only while something is selected (it may be yourself, whose close button is hidden). */
   onDeselect?: () => void;
   /** Sends a Superkube option (#170); given only while cheats are allowed, so only then does the Superkube open. */
   onKube?: SendKube | undefined;
   /** The Superkube's Crew tab; given only on a dev server in pre-selection. */
   onSpawnBot?: SpawnBot | undefined;
-  /** Renames an owned item (friendly NPC, plant, or customized blaster). */
-  onRenameItem?: ((item: ItemId, name: string) => Submitted) | undefined;
-  /** Posts a general announcement (#393, #581), from your iTrackie or Megaphone. Absent in a read-only view (a replay). */
-  onAnnounce?: ((text: string, source: "itrackie" | "megaphone") => Submitted) | undefined;
+  /** You may rename an item you own (friendly NPC, plant, or customized blaster). */
+  canRenameItems?: boolean | undefined;
+  /** You may post a general announcement (#393, #581) from your iTrackie or Megaphone; false in a read-only view (a replay). */
+  canAnnounce?: boolean | undefined;
   /** Sends minigame actions from the iTrackie panel (#745). Absent in a read-only view. */
   minigameHandlers?: MinigameHandlers | undefined;
   /** Selects a carried item from the inventory row; without it the row is display-only. */
@@ -107,13 +104,11 @@ export const InspectPanel = memo(function InspectPanel({
           : names.action(action.type);
     return <ActionLabel text={text} cost={cost} chance={chance} visibility={actionVisibility(action.type, view)} />;
   };
+  const openWindow = useOpenRoomWindow();
   const [throwingOut, setThrowingOut] = useState(false);
   const [couping, setCouping] = useState(false);
   const [choosingCamera, setChoosingCamera] = useState(false);
-  const [renaming, setRenaming] = useState(false);
   const [picking, setPicking] = useState<PickerAction | null>(null);
-  const [joking, setJoking] = useState<TellJoke | null>(null);
-  const [writing, setWriting] = useState<WritePostIt | null>(null);
   const [planning, setPlanning] = useState<ExpoPlan | null>(null);
   const reportActions = useReportActions();
   const resolved = resolveTarget(view, target);
@@ -127,16 +122,20 @@ export const InspectPanel = memo(function InspectPanel({
   // The Superkube's Open (#170) is a cheat, not an action, so it isn't one of the options either.
   const kube = onKube && resolved?.kind === "equipment" && resolved.equipment.type === SUPERKUBE ? onKube : undefined;
   const canRename =
-    onRenameItem !== undefined &&
+    canRenameItems &&
     resolved?.kind === "item" &&
     resolved.item.owner === view.you.id &&
     isRenameableType(resolved.item.type) &&
     view.phase === "playing" &&
     view.you.alive &&
     !view.statuses.includes("coma");
+  const rename = () => {
+    if (resolved?.kind !== "item") return;
+    const { id, customName } = resolved.item;
+    openWindow({ kind: "rename", item: id, itemName: names.itemOf(resolved.item), currentName: customName });
+  };
   // Announce sits on your iTrackie (Comms Officer) or Megaphone, before its actions (so above Factory reset), like Rename (owner, 2026-11-28, #581).
-  const announceSource = onAnnounce !== undefined ? announceSourceOf(view, resolved?.kind === "item" ? resolved.item : undefined) : null;
-  const announce = announceSource && onAnnounce ? (text: string) => onAnnounce(text, announceSource) : undefined;
+  const announceSource = canAnnounce ? announceSourceOf(view, resolved?.kind === "item" ? resolved.item : undefined) : null;
   const canOpenMinigame = resolved?.kind === "item" && canOpenMinigameOn(view, resolved.item);
   const root = useRef<HTMLElement>(null);
   useKeepFocus(root);
@@ -219,14 +218,14 @@ export const InspectPanel = memo(function InspectPanel({
           <Details part="info" view={view} layout={layout} resolved={resolved} onAction={onAction} observer={observer} />
         </div>
       )}
-      {(options.length > 0 || doc || kube || canRename || announce || canOpenMinigame) && (
+      {(options.length > 0 || doc || kube || canRename || announceSource || canOpenMinigame) && (
         <div className="inspect-actions" role="group" aria-label={targetName}>
-          {doc && resolved?.kind === "item" && <DocumentReader document={doc} item={resolved.item.id} />}
+          {doc && resolved?.kind === "item" && <DocumentReader document={doc} item={resolved.item} />}
           {kube && <SuperkubeOpener view={view} onKube={kube} onSpawnBot={onSpawnBot} />}
-          {announce && <AnnounceButton onAnnounce={announce} hasAnnouncement={view.announcement !== null} />}
+          {announceSource && <AnnounceButton source={announceSource} />}
           {canOpenMinigame && <MinigameButton view={view} handlers={minigameHandlers} />}
           {canRename && (
-            <button type="button" onClick={() => setRenaming(true)}>
+            <button type="button" onClick={rename}>
               {t(($) => $.rename.button)}
             </button>
           )}
@@ -243,9 +242,9 @@ export const InspectPanel = memo(function InspectPanel({
                 : o.action.type === "watch"
                   ? () => setChoosingCamera(true)
                 : o.action.type === "tell_joke"
-                  ? () => setJoking(o.action as TellJoke)
+                  ? () => openWindow({ kind: "joke", offer: o.action as TellJoke, listenerName: targetName ?? "" })
                 : o.action.type === "write_post_it"
-                  ? () => setWriting(o.action as WritePostIt)
+                  ? () => openWindow({ kind: "postIt", offer: o.action as WritePostIt })
                 : o.action.type === "expo_plan"
                   ? () => setPlanning(o.action as ExpoPlan)
                   : isPickerAction(o.action.type)
@@ -276,15 +275,6 @@ export const InspectPanel = memo(function InspectPanel({
         onClose={() => setCouping(false)}
         onAction={onAction}
       />
-      {canRename && resolved?.kind === "item" && targetName && (
-        <RenameItemDialog
-          open={renaming}
-          itemName={targetName}
-          currentName={resolved.item.customName}
-          onClose={() => setRenaming(false)}
-          onRename={(name) => onRenameItem(resolved.item.id, name)}
-        />
-      )}
       <CrewPickerDialog
         kind={picking}
         view={view}
@@ -292,8 +282,6 @@ export const InspectPanel = memo(function InspectPanel({
         onClose={() => setPicking(null)}
         onAction={onAction}
       />
-      <TellJokeDialog offer={joking} listenerName={targetName ?? ""} onClose={() => setJoking(null)} onAction={onAction} />
-      <WritePostItDialog offer={writing} onClose={() => setWriting(null)} onAction={onAction} />
       <ExpoPlanDialog offer={planning} onClose={() => setPlanning(null)} onAction={onAction} />
       </div>
       {carrying ? (
@@ -311,8 +299,8 @@ export const InspectPanel = memo(function InspectPanel({
   a.onDeselect === b.onDeselect &&
   a.onKube === b.onKube &&
   a.onSpawnBot === b.onSpawnBot &&
-  a.onRenameItem === b.onRenameItem &&
-  a.onAnnounce === b.onAnnounce &&
+  a.canRenameItems === b.canRenameItems &&
+  a.canAnnounce === b.canAnnounce &&
   a.minigameHandlers === b.minigameHandlers &&
   a.onSelect === b.onSelect &&
   sameViewExceptSpots(a.view, b.view));

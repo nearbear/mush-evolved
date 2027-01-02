@@ -28,7 +28,7 @@
   background-color: var(--panel-fill);
   overflow: hidden;
 }
-main.game .panel.room-overlay-panel:not(.inventory-popup) {
+main.game .panel.room-overlay-panel {
   padding: var(--space-1) 0 0; /* none at the sides: the card's gold outline runs on into the bottom panel's */
 }
 /* The tabs and the × clear of the cut corners, as in the iTrackie. */
@@ -37,6 +37,9 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
 }
 .room-overlay-panel .notes-tabs-row {
   padding-left: 0;
+}
+.room-overlay-panel[hidden] {
+  display: none !important; /* over each panel's own display: a terminal under another panel (RoomOverlay's keepMounted) */
 }
 /* Focus moves to the panel when it opens (a non-modal dialog); the panel itself needs no ring. */
 .room-overlay-panel:focus {
@@ -62,19 +65,25 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
 .inventory-popup {
   z-index: 1;
   display: flex;
+  flex-direction: column;
 }
-.inventory-popup > .self-cards {
+.map-popup {
+  display: flex;
+  flex-direction: column;
+}
+.inventory-popup .self-cards {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain; /* a swipe past the end stays here, not the page behind */
 }
 .inventory-popup h2 {
-  margin: 0 0 var(--space-2);
+  flex: none;
+  margin: 0 0 var(--space-1);
 }
-/* An open panel covers the corner and zoom buttons and the phone's alerts. Hidden, not gone: the cockpit's scene keeps clear
+/* An open panel covers the corner buttons and the phone's alerts. Hidden, not gone: the cockpit's scene keeps clear
    of them (useBand), and would move. */
 .room-view:has(> .room-overlay[data-open]) > .room-overlay > :is(.inventory-controls, .trackers-controls, .notes-controls),
-.room-view:has(> .room-overlay[data-open]) > :is(.room-alerts, .zoom-controls) {
+.room-view:has(> .room-overlay[data-open]) > .room-alerts {
   visibility: hidden;
 }
 /* The corner buttons are regular icon buttons (.icon-regular, styles/buttons.css, which sizes the icon); this holds their
@@ -153,15 +162,24 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
   text-align: center;
 }
 
-/* Item zones: room items filling | inventory, one row. */
+/* Item zones: room items filling | inventory, one row, each a heading over its bordered box. */
 .self-cards {
   display: flex;
   gap: var(--space-3);
   flex: 1;
   min-width: 0;
 }
-.self-cards > .item-zone {
+.item-column {
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.item-column > .item-zone {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   box-sizing: border-box;
   padding: var(--space-2);
   border: 1px solid var(--outline);
@@ -169,27 +187,16 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
 }
 /* Inventory is a column three slots tall (a fourth slot starts a second column), sized to its slots; the room zone
    takes whatever is left. Both layouts. */
-.self-cards > .item-zone[data-zone="inventory"] {
+.item-column.carried {
   flex: none;
 }
-.self-cards > .item-zone[data-zone="room"] {
-  flex: 1 1 0;
-}
-/* A zone is its heading over its grid; the room's grid fills the height the panel has (rows before smaller tiles,
+/* The room's grid fills the height the panel has (rows before smaller tiles,
    InventoryPanel's useOverflowsSpace) and scrolls past it. */
-.self-cards > .item-zone {
+.item-column > .item-zone {
   display: flex;
   flex-direction: column;
 }
-/* The heading, and in the rightmost zone the panel's × at its right. */
-.item-zone-head {
-  flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.self-cards > .item-zone[data-zone="room"] > .item-grid {
+.item-column > .item-zone[data-zone="room"] > .item-grid {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
@@ -248,8 +255,7 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
 .room-view:not(:has(> .inventory-overlay)):not(:has(> .trackers-overlay)) .notes-controls {
   right: 0.5rem;
 }
-.trackers-popup,
-.map-popup {
+.trackers-popup {
   display: flex;
   flex-direction: column;
 }
@@ -302,7 +308,7 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
   --cut: 0px;
   --pad: 0px;
 }
-/* The tabs, then the panel's ×, which stays put while the tabs scroll. */
+/* The panel's own tabs, then any that switch panels and the ×, which stay put while the first scroll (PanelTopRow). */
 .notes-top-row {
   flex: none;
   display: flex;
@@ -320,6 +326,11 @@ main.game .panel.room-overlay-panel:not(.inventory-popup) {
   margin-bottom: -3px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+/* On the right; down to the card like the others. */
+.panel-tabs {
+  flex: none;
+  margin-bottom: -3px;
 }
 .notes-tabs {
   flex: none;

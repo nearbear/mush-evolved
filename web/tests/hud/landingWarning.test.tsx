@@ -24,7 +24,8 @@ import { loadGameLocale } from "../../src/i18n/index.ts";
 await loadGameLocale();
 import { GameView } from "../../src/GameView.tsx";
 import { LandingWarningDialog } from "../../src/hud/LandingWarningDialog.tsx";
-import { TellJokeDialog, type TellJoke } from "../../src/hud/TellJokeDialog.tsx";
+import { RoomWindowOverlay } from "../../src/hud/RoomWindowOverlay.tsx";
+import type { TellJoke } from "../../src/hud/roomWindow.ts";
 import { setSinglePress } from "../../src/pressMode.ts";
 import type { SubmitOutcome } from "../../src/reliableSubmit.ts";
 import { useLandingGate } from "../../src/useLandingGate.ts";
@@ -106,14 +107,24 @@ describe("in flight", () => {
   });
 });
 
-/** The free-text dialog under the real gate, as GameView wires them. */
+/** The joke's window under the real gate, as GameView wires them. */
 function JokeUnderGate({ state, onSend }: { state: GameState; onSend: (a: Action) => Promise<SubmitOutcome> }) {
-  const [offer, setOffer] = useState<TellJoke | null>(JOKE);
+  const [open, setOpen] = useState(true);
   const [view] = useState(() => viewFor(state, SAMPLE_SEAT));
   const gate = useLandingGate(view);
   return (
     <>
-      <TellJokeDialog offer={offer} listenerName="Chun" onClose={() => setOffer(null)} onAction={(a) => gate.hold(a, () => onSend(a)) ?? onSend(a)} />
+      {open && (
+        <RoomWindowOverlay
+          window={{ kind: "joke", offer: JOKE, listenerName: "Chun" }}
+          open
+          onClose={() => setOpen(false)}
+          onAction={(a) => gate.hold(a, () => onSend(a)) ?? onSend(a)}
+          onRenameItem={() => undefined}
+          onAnnounce={() => undefined}
+          hasAnnouncement={false}
+        />
+      )}
       <LandingWarningDialog warning={gate.held?.warning ?? null} onAnswer={gate.answer} />
     </>
   );
@@ -126,8 +137,7 @@ describe("a joke that triggers the warning", () => {
     s.players.find((p) => p.id === SAMPLE_SEAT)!.skills.push("optimistic");
     const onSend = vi.fn(async (): Promise<SubmitOutcome> => outcome);
     render(<JokeUnderGate state={s} onSend={onSend} />);
-    // Base UI focuses the field a frame after opening; focus anywhere else would eat the typing (a space presses ×).
-    await waitFor(() => expect(document.activeElement).toBe(field()));
+    expect(document.activeElement).toBe(field());
     await userEvent.type(field()!, "Knock knock");
     await userEvent.click(screen.getByRole("button", { name: "Tell it" }));
     expect(dialog()).not.toBeNull();

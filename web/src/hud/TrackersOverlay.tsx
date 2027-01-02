@@ -13,15 +13,15 @@ import { useTranslation } from "react-i18next";
 import { Tabs } from "@base-ui/react/tabs";
 import type { CharacterId, FinalTrackers, PlayerView, RebelStatuses, SharedPlanetId } from "@mush2/shared";
 import { TAB_ICONS } from "../art/assets.ts";
-import { CloseButton } from "./CloseButton.tsx";
 import { FEATURE_ICONS } from "./FeatureRow.tsx";
 import { Hint, IconTab } from "./IconButton.tsx";
 import { RebelBasesScreen } from "./CommsCenter.tsx";
 import { FinalPlantsScreen, SharedPlantsScreen } from "./PlantTerminal.tsx";
+import { PanelTopRow } from "./panelTabs.tsx";
 import { RoomOverlay } from "./RoomOverlay.tsx";
 import { PlanetCardList, PlanetCards } from "./SharedPlanets.tsx";
 import { TabOutline } from "./TabOutline.tsx";
-import { FinalPilgredScreen, FinalProjectScreen, FinalResearchScreen, ProjectScreen, ResearchScreen, SharedPilgredScreen } from "./TerminalDialog.tsx";
+import { FinalPilgredScreen, FinalProjectScreen, FinalResearchScreen, ProjectScreen, ResearchScreen, SharedPilgredScreen } from "./TerminalBody.tsx";
 import { TRACKED_FEATURES, type TrackedFeature } from "./trackers.ts";
 import { useSwipeTabs } from "./useSwipeTabs.ts";
 import { useMobile } from "../useMobile.ts";
@@ -108,16 +108,13 @@ function TrackersPanel({
   useSwipeTabs({ enabled: mobile, cardRef, slideRef, tabs: TRACKED_FEATURES, activeTab: tab, onSelect: onTab });
   return (
     <Tabs.Root className="tabbed-view notes-tabs-root" value={tab} onValueChange={(v) => onTab(v as TrackedFeature)}>
-      <div className="notes-top-row">
-        <div className="notes-tabs-row">
-          <Tabs.List className="notes-tabs" aria-label={t(($) => $.trackers.tabs)}>
-            {TRACKED_FEATURES.map((f) => (
-              <IconTab key={f} value={f} src={FEATURE_ICONS[f]} label={t(($) => $.itrackie.features[f])} className="notes-tab" />
-            ))}
-          </Tabs.List>
-        </div>
-        <CloseButton onClose={onClose} />
-      </div>
+      <PanelTopRow onClose={onClose}>
+        <Tabs.List className="notes-tabs" aria-label={t(($) => $.trackers.tabs)}>
+          {TRACKED_FEATURES.map((f) => (
+            <IconTab key={f} value={f} src={FEATURE_ICONS[f]} label={t(($) => $.itrackie.features[f])} className="notes-tab" />
+          ))}
+        </Tabs.List>
+      </PanelTopRow>
       <Tabs.Panel className="cut-card outlined-card notes-card trackers-card" value={tab} ref={cardRef}>
         {/* The slide moves with the finger on a phone while the card and its outline stay put. */}
         <div className="trackers-slide" ref={slideRef}>

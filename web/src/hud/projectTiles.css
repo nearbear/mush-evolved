@@ -1,4 +1,4 @@
-/* NERON's core, Active tab (TerminalDialog's renderTiles): three tiles a row, each a project's card with its work under it, with a
+/* NERON's core, Active tab (TerminalBody's renderTiles): three tiles a row, each a project's card with its work under it, with a
    divider between them rather than a background, which would need padding a phone has no room for (owner, 2026-12-24). */
 .project-tiles {
   display: grid;

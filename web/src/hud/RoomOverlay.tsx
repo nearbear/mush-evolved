@@ -13,10 +13,9 @@ const MARGIN = 8;
 
 /**
  * The top and bottom offsets inside `room` (the room view) of what is clear of the corner buttons: under them in a room, over them where
- * they are at the bottom (a lost place). Undefined while the room view is hidden (another phone tab). For the cockpits' scene,
- * and a terminal's inventory, which opens there.
+ * they are at the bottom (a lost place). Undefined while the room view is hidden (another phone tab). For the cockpits' scene.
  */
-export function measureBand(room: Element): { top: number; bottom: number } | undefined {
+function measureBand(room: Element): { top: number; bottom: number } | undefined {
   if (room.getClientRects().length === 0) return undefined;
   const box = room.getBoundingClientRect();
   const middle = (box.top + box.bottom) / 2;
@@ -58,6 +57,7 @@ export function RoomOverlay({
   label,
   open,
   onOpenChange,
+  keepMounted = false,
   panel,
   controls,
 }: {
@@ -68,7 +68,9 @@ export function RoomOverlay({
   /** Controlled by the room view's focus (useRoomFocus): at most one overlay is open. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The panel's body, rendered only while open. `closePanel` is for its ×: it returns keyboard focus to the overlay's button. */
+  /** Closed, the panel is hidden instead of unmounted, so what is going on in it is kept. */
+  keepMounted?: boolean;
+  /** The panel's body, rendered only while open (or `keepMounted`). `closePanel` is for its ×: it returns keyboard focus to the overlay's button. */
   panel: (closePanel: () => void) => ReactNode;
   /** The buttons, given the open panel's id for their `aria-controls`. */
   controls: (panelId: string | undefined) => ReactNode;
@@ -78,7 +80,9 @@ export function RoomOverlay({
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   useEffect(() => {
     if (!open) return;
-    rootRef.current?.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+    const dialog = rootRef.current?.querySelector<HTMLElement>('[role="dialog"]');
+    const field = dialog?.querySelector<HTMLElement>("[data-autofocus]"); // a form's text field
+    (field ?? dialog)?.focus({ preventScroll: true });
   }, [open]);
   const closePanel = () => {
     flushSync(close); // the buttons are hidden, and can't take focus, until the panel has closed
@@ -86,8 +90,8 @@ export function RoomOverlay({
   };
   return (
     <div className={`room-overlay ${name}-overlay`} data-open={open || undefined} ref={rootRef}>
-      {open && (
-        <section id={panelId} role="dialog" tabIndex={-1} className={`panel room-overlay-panel ${name}-popup`} aria-label={label}>
+      {(open || keepMounted) && (
+        <section hidden={!open} id={panelId} role="dialog" tabIndex={-1} className={`panel room-overlay-panel ${name}-popup`} aria-label={label}>
           {panel(closePanel)}
         </section>
       )}

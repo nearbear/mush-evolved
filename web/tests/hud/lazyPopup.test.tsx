@@ -16,7 +16,7 @@ vi.hoisted(() => {
 
 import i18n from "../../src/i18n/index.ts";
 import { RecencyStamp } from "../../src/hud/RecencyStamp.tsx";
-import { EntryTip } from "../../src/hud/TerminalDialog.tsx";
+import { EntryTip } from "../../src/hud/TerminalBody.tsx";
 
 afterEach(() => {
   cleanup();

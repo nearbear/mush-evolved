@@ -111,7 +111,7 @@ describe("ItemAttrIcons", () => {
         target={{ kind: "item", id: drone.id }}
         onAction={() => {}}
         onDeselect={() => {}}
-        onRenameItem={() => {}}
+        canRenameItems
       />,
     );
     const ownerBtn = container.querySelector('ul.status-icons button.status-icon[aria-label^="Owner:"]');

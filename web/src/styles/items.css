@@ -6,11 +6,11 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 /* A zone that can take the dragged item glows along its own border; brighter while hovered. */
-.self-cards > .item-zone.accepting {
+.item-column > .item-zone.accepting {
   border-color: color-mix(in srgb, var(--highlight) 60%, transparent);
   box-shadow: 0 0 6px color-mix(in srgb, var(--highlight) 35%, transparent);
 }
-.self-cards > .item-zone.accepting.over {
+.item-column > .item-zone.accepting.over {
   border-color: var(--highlight);
   box-shadow: 0 0 10px 2px var(--highlight), inset 0 0 8px color-mix(in srgb, var(--highlight) 40%, transparent);
 }

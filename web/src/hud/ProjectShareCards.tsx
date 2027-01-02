@@ -4,7 +4,7 @@ import type { SharedProjectCard } from "@mush2/shared";
 import { PROJECT_CARDS } from "../art/assets.ts";
 import { useNames } from "../i18n/names.ts";
 import { dynamicKey } from "../i18n/dynamicKey.ts";
-import { EntryTip, projectSkillsTip } from "./TerminalDialog.tsx";
+import { EntryTip, projectSkillsTip } from "./TerminalBody.tsx";
 
 /**
  * A NERON project share's cards in chat (sharedProjects.ts): each offered project's card in one centred row, its percent

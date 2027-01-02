@@ -4,7 +4,7 @@
 // - Each bottom-nav panel reports its next step up, or null (GameView the room's and Inspect's, the iTrackie its own).
 //   Only the panel on screen counts. Inspect and the iTrackie, with no step of their own, go to the Room tab (`home`).
 // - An open dialog comes before every panel (#848): `useDialogBack` puts its step on one shared stack, and a back press
-//   runs the top one only. The shared frames (FramedDialog, PopPanel, TerminalDialog) register themselves; a screen
+//   runs the top one only. The shared frames (FramedDialog, PopPanel) register themselves; a screen
 //   inside a dialog with its own Back button registers that above its dialog's.
 // - While there is a step, one extra history entry with the same URL sits on top of the game's (the "back entry"). A
 //   back press pops it, which runs the step; if another step remains, the entry is added again.
@@ -13,7 +13,7 @@
 // - The entry copies React Router's `history.state` (its key and index) and adds a mark, so to the router it is the
 //   same location. The mark survives a reload, which is how a new page knows it is on one.
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { MobilePanel } from "./BottomNav.tsx";
 
 export type BackStep = (() => void) | null;
@@ -45,6 +45,9 @@ function addDialogStep(step: DialogStep): () => void {
   };
 }
 
+/** False around something that stays mounted while hidden (a terminal in the room view, under another panel or tab): its steps don't count. */
+export const BackStepsShown = createContext(true);
+
 /**
  * What the phone's back button does while a dialog, or a screen inside one, is open; null while it isn't. It must only
  * dismiss, as the × or Back button does. One that can't be dismissed still passes a step (that does nothing), so back
@@ -55,7 +58,8 @@ export function useDialogBack(step: BackStep, layer: number = DIALOG_LAYER.modal
   useEffect(() => {
     latest.current = step;
   });
-  const open = step !== null;
+  const shown = useContext(BackStepsShown);
+  const open = step !== null && shown;
   useEffect(() => (open ? addDialogStep({ layer, run: () => latest.current?.() }) : undefined), [open, layer]);
 }
 

@@ -36,10 +36,10 @@ async function openTerminal(page: Page, phone: boolean, name: string) {
     await page.mouse.click(at.x, at.y);
     await page.locator(".inspect").getByRole("button", { name: /^Access/ }).click({ clickCount: 2 });
   }
-  const dialog = page.getByRole("dialog");
-  await dialog.waitFor();
+  const terminal = page.locator(".room-terminal-popup");
+  await terminal.waitFor();
   await page.waitForTimeout(300);
-  return dialog;
+  return terminal;
 }
 
 async function shoot(page: Page, file: string) {

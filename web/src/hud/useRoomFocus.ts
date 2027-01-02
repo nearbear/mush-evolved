@@ -4,7 +4,8 @@
 // - Opening one overlay closes the others. Switching phone tabs closes it (GameView's showPanel); changing rooms
 //   doesn't.
 // - The selection is separate: closing an overlay or switching tabs never clears it.
-// - Escape backs out through `layers`, first match wins: close the open overlay, otherwise deselect, otherwise recenter
+// - Escape backs out through `layers`, first match wins: close the open overlay, otherwise the text window or terminal open in the room
+//   view (RoomWindowOverlay, TerminalOverlay), otherwise deselect, otherwise recenter
 //   a panned camera, otherwise nothing. The phone's back button has its own steps (backButton.ts).
 
 import { flushSync } from "react-dom";
@@ -38,10 +39,10 @@ export interface RoomFocusState {
 }
 
 /**
- * Owns which overlay is open and the Escape handler. `selection` is the layer under the overlays: whether something is
- * selected, and how to deselect it. `under` are the layers below that, in order (the panned camera).
+ * Owns which overlay is open and the Escape handler. `under` are the layers below the overlays, in order: a
+ * text window and a terminal in the room view, the selection (whether something is selected, and how to deselect it), the panned camera.
  */
-export function useRoomFocus(selection: BackOutLayer, ...under: BackOutLayer[]): RoomFocusState {
+export function useRoomFocus(...under: BackOutLayer[]): RoomFocusState {
   const [focus, setFocus] = useState<RoomFocus>("none");
   const holdEscape = useRef(false);
   const openChange = useMemo(() => {
@@ -55,7 +56,7 @@ export function useRoomFocus(selection: BackOutLayer, ...under: BackOutLayer[]):
     flushSync(() => setFocus("none"));
     if (toggle) document.querySelector<HTMLElement>(toggle)?.focus({ preventScroll: true });
   }, [focus]);
-  const layers: BackOutLayer[] = [{ active: focus !== "none", back: closeFocused }, selection, ...under];
+  const layers: BackOutLayer[] = [{ active: focus !== "none", back: closeFocused }, ...under];
   // Read through a ref, so the listener is added once.
   const layersRef = useRef(layers);
   useLayoutEffect(() => {

@@ -92,16 +92,6 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.rename-input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.35);
-  border-radius: 4px;
-  background: rgb(0 0 0 / 0.35);
-  color: #fff;
-  font: inherit;
-}
 .rename-hint {
   margin: 0;
 }
@@ -720,7 +710,7 @@
   --tile: 100cqw;
   cursor: pointer;
 }
-/* The Optimist's joke (TellJokeDialog): colours come from the surface's --field-* tokens. */
+/* A joke, a post-it or an item's name (FreeTextForm, RenameItemForm): colours come from the surface's --field-* tokens. */
 .joke-input {
   box-sizing: border-box;
   width: 100%;

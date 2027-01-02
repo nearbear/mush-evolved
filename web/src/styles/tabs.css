@@ -272,11 +272,12 @@
   gap: 1rem;
 }
 /* Where TabOutline draws the gold, the list's rule and the selected tab's own outline are off: the selected tab is just the
-   card's colour, cut like the kit tab, and opens into the card through the gap the outline leaves in the rim. */
-:is(.tabbed-view, .outlined-card) .terminal-tab-list {
+   card's colour, cut like the kit tab, and opens into the card through the gap the outline leaves in the rim. Not for a terminal in the room view (TerminalOverlay): there
+   TabOutline goes round the panel's own tabs, so the terminal's keep the list's rule and their own outline. */
+:is(.tabbed-view, .outlined-card) .terminal-tab-list:not(.room-terminal-popup *) {
   background: none;
 }
-:is(.tabbed-view, .outlined-card) .terminal-tab[data-active]::before {
+:is(.tabbed-view, .outlined-card) .terminal-tab[data-active]:not(.room-terminal-popup *)::before {
   border: 0;
   border-image: none;
   background: var(--terminal-bg);

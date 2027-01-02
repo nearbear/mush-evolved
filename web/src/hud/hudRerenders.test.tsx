@@ -41,7 +41,7 @@ import { LaunchDialog } from "./LaunchDialog.tsx";
 import { NotesOverlay } from "./NotesOverlay.tsx";
 import { RoomList } from "./RoomList.tsx";
 import { SelfHud } from "./SelfHud.tsx";
-import { TerminalDialog } from "./TerminalDialog.tsx";
+import { TerminalOverlay } from "./TerminalOverlay.tsx";
 import { Thread } from "./Thread.tsx";
 import { TipCard } from "./TipCard.tsx";
 import { TopBar } from "./TopBar.tsx";
@@ -151,6 +151,7 @@ describe("HUD components skip re-renders on room-only updates (#785)", () => {
     const holdEscape = { current: false };
     const reachable = new Set(v0.doors.map((d) => d.to));
     const target = { kind: "player" as const, id: v0.you.id };
+    const terminal = { id: "core", type: "NERON_CORE" };
 
     const show = mount((view) => (
       <>
@@ -188,7 +189,7 @@ describe("HUD components skip re-renders on room-only updates (#785)", () => {
         <TipCard view={view} />
         <ZoomControls zoom={1} onZoom={noopVoid} />
         <BottomNav panel="room" onChange={noopVoid} view={view} />
-        <TerminalDialog terminal={null} view={view} onAction={noopVoid} onClose={noopVoid} />
+        <TerminalOverlay terminal={terminal} view={view} open onScreen onAction={noopVoid} onClose={noopVoid} />
         <LaunchDialog action={null} view={view} onSend={noopVoid} onCancel={noopVoid} />
         <Acknowledgements view={view} />
         <Thread view={view} channel="global" onToggle={noopVoid} active={false} />

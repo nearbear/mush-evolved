@@ -12,7 +12,8 @@ import { useTranslation } from "react-i18next";
 import { useNames } from "../i18n/names.ts";
 import { legalIn, stackItemViews, type Action, type ItemView, type PlayerView, type Target } from "@mush2/shared";
 import { Hint } from "./IconButton.tsx";
-import { CloseButton } from "./CloseButton.tsx";
+import { OverlayCard } from "./OverlayCard.tsx";
+import { TAB_ICONS } from "../art/assets.ts";
 import { ItemTooltipLabel } from "./ConsumeEffects.tsx";
 import { ItemAttrIcons } from "./ItemAttrIcons.tsx";
 import { ItemFace } from "./ItemFace.tsx";
@@ -31,7 +32,7 @@ const noHover = () =>
 
 /** The zone under a point, ignoring the drag ghost (it has pointer-events: none). */
 const zoneAt = (x: number, y: number): Zone | null => {
-  const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>(".self-cards > [data-zone]")?.dataset.zone;
+  const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>(".item-zone[data-zone]")?.dataset.zone;
   return zone === "room" || zone === "inventory" ? zone : null;
 };
 
@@ -75,7 +76,7 @@ export function InventoryPanel({
   onAction: (action: Action) => void;
   /** Null deselects (tapping the selected tile again, or the panel's background). */
   onSelect: (target: Target | null) => void;
-  /** The × at the panel's upper right. */
+  /** The card's ×. */
   onClose: () => void;
   /** Watching a room, not a seat (#652): hides personal carried inventory and shows room items only. */
   observer?: boolean | undefined;
@@ -246,7 +247,8 @@ export function InventoryPanel({
   };
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a pointer convenience; Escape deselects from the keyboard.
+    <OverlayCard icon={TAB_ICONS.inventory} label={t(($) => $.inventory.button)} onClose={onClose} tabOnRight>
+    {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a pointer convenience; Escape deselects from the keyboard. */}
     <div
       className="self-cards"
       ref={root}
@@ -257,48 +259,46 @@ export function InventoryPanel({
         if (e.target instanceof Element && !e.target.closest("button, a, input, textarea")) onSelect(null);
       }}
     >
-      <section {...zoneProps("room")} data-zone="room">
-        <div className="item-zone-head">
-          <h2>{t(($) => $.inventory.inRoom)}</h2>
-          {observer && <CloseButton onClose={onClose} />}
+      <section className="item-column">
+        <h2>{t(($) => $.inventory.inRoom)}</h2>
+        <div {...zoneProps("room")} data-zone="room">
+          {sortedRoomStacks.length === 0 ? (
+            <p className="sub">{t(($) => $.inventory.nothingHere)}</p>
+          ) : (
+            <ul className="item-grid" ref={roomGrid.ref} data-compact={roomGrid.compact || undefined}>
+              {sortedRoomStacks.map((stack) => {
+                // The item the tile stands for (what a drag or shift-click takes): the selected one, else the first that no
+                // action of yours under way or queued already names, so taking again takes the next one of the stack.
+                const rep =
+                  (selected?.kind === "item" ? stack.items.find((i) => i.id === selected.id) : undefined) ??
+                  stack.items.find((i) => !busy.has(i.id)) ??
+                  stack.items[0]!;
+                const count = stack.items.length > 1 ? stack.items.length : undefined;
+                const isDragging = dragging !== null && stack.items.some((i) => i.id === dragging.id);
+                return tile(rep, "room", stack.key, count, isDragging);
+              })}
+            </ul>
+          )}
         </div>
-        {sortedRoomStacks.length === 0 ? (
-          <p className="sub">{t(($) => $.inventory.nothingHere)}</p>
-        ) : (
-          <ul className="item-grid" ref={roomGrid.ref} data-compact={roomGrid.compact || undefined}>
-            {sortedRoomStacks.map((stack) => {
-              // The item the tile stands for (what a drag or shift-click takes): the selected one, else the first that no
-              // action of yours under way or queued already names, so taking again takes the next one of the stack.
-              const rep =
-                (selected?.kind === "item" ? stack.items.find((i) => i.id === selected.id) : undefined) ??
-                stack.items.find((i) => !busy.has(i.id)) ??
-                stack.items[0]!;
-              const count = stack.items.length > 1 ? stack.items.length : undefined;
-              const isDragging = dragging !== null && stack.items.some((i) => i.id === dragging.id);
-              return tile(rep, "room", stack.key, count, isDragging);
-            })}
-          </ul>
-        )}
       </section>
 
       {!observer && (
-        <section {...zoneProps("inventory")} data-zone="inventory">
-          <div className="item-zone-head">
-            <h2>{t(($) => $.inventory.title)}</h2>
-            <CloseButton onClose={onClose} />
+        <section className="item-column carried">
+          <h2>{t(($) => $.inventory.title)}</h2>
+          <div {...zoneProps("inventory")} data-zone="inventory">
+            <ul className="item-grid">
+              {sortedInventory.map((item) => tile(item, "inventory", item.id))}
+              {Array.from({ length: empty }, (_, i) => (
+                <li key={`empty-${i}`} className="item-slot">
+                  <span className="item-tile empty">
+                    <ItemFace>
+                      <span className="kit-slot big" />
+                    </ItemFace>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="item-grid">
-            {sortedInventory.map((item) => tile(item, "inventory", item.id))}
-            {Array.from({ length: empty }, (_, i) => (
-              <li key={`empty-${i}`} className="item-slot">
-                <span className="item-tile empty">
-                  <ItemFace>
-                    <span className="kit-slot big" />
-                  </ItemFace>
-                </span>
-              </li>
-            ))}
-          </ul>
         </section>
       )}
       {ghost &&
@@ -311,5 +311,6 @@ export function InventoryPanel({
           document.body,
         )}
     </div>
+    </OverlayCard>
   );
 }

@@ -37,7 +37,7 @@
   color: var(--danger);
 }
 
-/* A printed document's Read window (DocumentDialog.tsx, #394), in the terminal frame (terminal.css): one row per
+/* A printed document (DocumentReader.tsx, #394), in a room view window: one row per
    character, bust, name, then the mark, with a rule between rows. */
 .document-headline {
   margin: 0;
