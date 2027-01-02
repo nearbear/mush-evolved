@@ -231,7 +231,7 @@ async function desktopSteps(page: Page, step: Step): Promise<void> {
     // The item zones live in an overlay opened by the sack button in the room view's corner.
     await page.getByRole("button", { name: /^Inventory/ }).click();
     const inventory = page.locator(".item-zone");
-    // Tiles are drag-and-drop; a selected tile's Take is on the Inspect panel.
+    // Tiles are drag-and-drop; a selected tile's Take is in the bar by it.
     const mine = page.locator(".item-zone[data-zone=inventory]").locator(".item-tile:not(.empty)");
     const before = await mine.count();
     // Dev ships keep running, so earlier runs may have taken everything here.
@@ -239,7 +239,7 @@ async function desktopSteps(page: Page, step: Step): Promise<void> {
     await inventory.first().waitFor();
     if (!(await floor.count())) throw new Skip("nothing on the floor to take");
     await floor.first().click();
-    await page.locator(".inspect").getByRole("button", { name: "Take" }).click({ clickCount: 2 }); // actions take a double press
+    await page.locator('.item-actions [data-action="take"]').click({ clickCount: 2 }); // actions take a double press
     if ((await mine.count()) <= before) await mine.nth(before).waitFor();
   });
 
@@ -276,7 +276,7 @@ async function joinMobile(page: Page, name: string): Promise<void> {
 /** The phone pass: taps, the Inspect button over what is selected, panel switching, a wide room, and landscape. */
 async function mobileSteps(page: Page, step: Step): Promise<void> {
   const nav = (name: string) => page.locator(".bottom-nav").getByRole("button", { name: new RegExp(`^${name}(,|$)`) }).tap();
-  const inspectButton = page.locator(".overhead-inspect button");
+  const inspectButton = page.locator(".overhead-buttons").getByRole("button", { name: "Inspect" });
   const inspectedName = page.locator(".inspect .inspect-head-name strong");
 
   await step("m02-select-person", async () => {
@@ -319,14 +319,9 @@ async function mobileSteps(page: Page, step: Step): Promise<void> {
     const tiles = inventory.locator(MOVABLE_TILE);
     if (!(await tiles.count())) throw new Skip("nothing to take or drop");
     await tiles.first().tap();
-    // The selected tile shows its tooltip on touch (no hover there).
+    // The selected tile shows its details and its actions on touch (no hover there).
     await page.locator(".tooltip").filter({ visible: true }).first().waitFor();
-    // Its Take or Drop is on the Inspect tab, which closes the inventory: open it again for the picture and the drag.
-    await nav("Inspect");
-    await doubleTap(page, page.locator(".inspect-actions").locator('[data-action="take"], [data-action="drop"]').first());
-    await nav("Room");
-    await page.getByRole("button", { name: /^Inventory/ }).tap();
-    await page.locator(".inventory-popup").waitFor();
+    await doubleTap(page, page.locator(".item-actions").locator('[data-action="take"], [data-action="drop"]').first());
   });
 
   await step("m05d-drag", async () => {

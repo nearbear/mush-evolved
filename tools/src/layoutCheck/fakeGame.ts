@@ -122,6 +122,14 @@ function texts(from: GameState): PlayerView {
   return viewFor(state, HUMAN);
 }
 
+/** The human in a room whose terminal and doors are broken, and not reported yet. */
+function broken(from: GameState): PlayerView {
+  const state = structuredClone(from);
+  for (const equipment of state.equipment[ROOM]!) if (equipment.type === "RESEARCH_LAB") equipment.broken = true;
+  for (const { id } of viewFor(state, HUMAN).doors) state.doors[id] = { ...state.doors[id], broken: true };
+  return viewFor(state, HUMAN);
+}
+
 /** The human at NERON's core, with no project session open, and in one two people have contributed to. */
 function projects(from: GameState): { projects: PlayerView; session: PlayerView } {
   const state = structuredClone(from);
@@ -200,7 +208,7 @@ function minigames(from: GameState): Record<MinigameSeat, PlayerView> {
 
 export function fakeViews(): Record<Viewer, PlayerView> {
   const state = build();
-  return { ...cameras(state), ...projects(state), texts: texts(state), ...minigames(state), ended: ended(state), human: viewFor(state, HUMAN), mush: viewFor(state, MUSH), dead: viewFor(state, DEAD), spectator: publicSpectatorView(fullViewFor(state, seatStarts(state)), ROOM)! };
+  return { ...cameras(state), ...projects(state), texts: texts(state), broken: broken(state), ...minigames(state), ended: ended(state), human: viewFor(state, HUMAN), mush: viewFor(state, MUSH), dead: viewFor(state, DEAD), spectator: publicSpectatorView(fullViewFor(state, seatStarts(state)), ROOM)! };
 }
 
 /** A replay of that ship: a day a chunk, each one step, with key moments of every group, some close together. */

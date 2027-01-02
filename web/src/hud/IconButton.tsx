@@ -4,7 +4,6 @@
 
 import { Tabs } from "@base-ui/react/tabs";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { useState } from "react";
 import { RichText } from "../emotes/Emote.tsx";
 import { ArtImg } from "../art/ArtImg.tsx";
 
@@ -60,9 +59,16 @@ export function StrokeIcon({ d }: { d: string }) {
   );
 }
 
-/** A left or right arrow (StrokeIcon). */
-export function ArrowIcon({ direction }: { direction: "left" | "right" }) {
-  return <StrokeIcon d={direction === "right" ? "M1 8h13M9 3l5 5-5 5" : "M15 8H2M7 3 2 8l5 5"} />;
+const ARROW_PATHS = {
+  right: "M1 8h13M9 3l5 5-5 5",
+  left: "M15 8H2M7 3 2 8l5 5",
+  up: "M8 15V2M3 7l5-5 5 5",
+  down: "M8 1v13M3 9l5 5 5-5",
+} as const;
+
+/** An arrow (StrokeIcon). */
+export function ArrowIcon({ direction }: { direction: keyof typeof ARROW_PATHS }) {
+  return <StrokeIcon d={ARROW_PATHS[direction]} />;
 }
 
 /** A tab for a Base UI `Tabs.List` with the same tooltip and accessible name: pixel-art `src`, or an emoji `icon` placeholder. `badge` is a count drawn on the tab (it is already in `label` for a screen reader); `badgeAlert` highlights it in red (e.g. an unread danger log line). `artFit` centers or trims art that doesn't fill its file (`ArtImg`). */
@@ -89,12 +95,10 @@ export function IconTab({ value, icon, src, label, className, badge, badgeAlert,
 }
 
 /** Wraps one existing element (a button, a dialog trigger) in a tooltip. The element keeps its own accessible name. */
-/** `open` forces the tooltip open (a selected item tile on touch, which has no hover); otherwise hover and focus open it. */
-export function Hint({ label, children, open: forced = false }: { label: React.ReactNode; children: React.ReactElement; open?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function Hint({ label, children }: { label: React.ReactNode; children: React.ReactElement }) {
   return (
     <Tooltip.Provider delay={300}>
-      <Tooltip.Root open={forced || open} onOpenChange={setOpen}>
+      <Tooltip.Root>
         <Tooltip.Trigger render={children} />
         <Tooltip.Portal>
           <Tooltip.Positioner sideOffset={6}>

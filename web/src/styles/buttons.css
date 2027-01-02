@@ -72,6 +72,14 @@ button.warning {
 button.danger {
   --glow: var(--mush);
 }
+/* A secret or covert action that would be seen now (ActionButton, exposureOf): an orange ring round the button (owner,
+   2027-01-01). A shadow, so an armed button's white outline still shows with it. */
+button.exposed {
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px var(--urgent),
+    0 0 6px 2px var(--urgent);
+}
 /* The larger 40px variant (35px bevelled caps), for the lobby's main call to action. In rem (the same at 100%) so the
    height and caps follow the UI scale (uiScale.ts) with the label. */
 button.big {

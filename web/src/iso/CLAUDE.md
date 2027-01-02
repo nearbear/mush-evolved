@@ -41,7 +41,7 @@ Loaded when working on the isometric view. The UI rules in `web/CLAUDE.md` still
   in shared, `spot.ts`; others stand at their view `spot`, or spread out if they have none); a person or
   equipment is selected, without walking to it (only acting on it does, below); bare floor clears the selection (on
   desktop, so does any press outside the Inspect panel). A single tap on a door selects
-  it; a double-click, or a second tap on a phone, sends a move. On phones a button over the selection opens Inspect. Clicking a faded room acts like its door.
+  it; a double-click, or a second tap on a phone, sends a move. The selection's buttons (`selection.buttons`, made by `GameView`: Inspect on phones, quick actions) stand over it, kept inside the panel by `useDomFrame`. Clicking a faded room acts like its door.
 - One person to a cell (`ownCells.ts`, pure, #799): every walk of yours goes through `goTo`, which picks the asked-for cell if it's
   free or else the nearest free one (`pickCell`), a chair only to sit on, and tries another if the server answers `walkRefused` (`refusedWalk`).
   Where everyone is drawn comes from `ownCells`: ranked claims (`CLAIM`), so two people never share a cell while one is

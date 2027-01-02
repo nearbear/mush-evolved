@@ -3,7 +3,7 @@
 // Emotes in tooltips and descriptions (#525): skills, statuses, diseases, and tooltips render `:tokens:` through
 // `<RichText>`, and every description catalog stays valid and consistent across en/fr/es.
 
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { emoteFor } from "../../src/emotes/emotes.ts";
 import { Hint } from "../../src/hud/IconButton.tsx";
@@ -72,11 +72,12 @@ describe("emotes in tooltips and descriptions", () => {
 
   it("renders emotes inside Hint string labels", async () => {
     await i18n.changeLanguage("en");
-    render(
-      <Hint label="Costs 2 :ap: and 1 :morale:" open>
+    const { getByRole } = render(
+      <Hint label="Costs 2 :ap: and 1 :morale:">
         <button type="button">Do thing</button>
       </Hint>,
     );
+    act(() => getByRole("button").focus());
     const popup = document.querySelector(".tooltip");
     expect(popup).not.toBeNull();
     expect(emotesIn(popup!)).toEqual(["ap", "morale"]);

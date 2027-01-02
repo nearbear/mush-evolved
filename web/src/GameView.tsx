@@ -12,6 +12,8 @@ import { DeathNotice } from "./hud/DeathNotice.tsx";
 import { RoomList } from "./hud/RoomList.tsx";
 import { RoomOccupants } from "./hud/RoomOccupants.tsx";
 import { InspectPanel } from "./hud/InspectPanel.tsx";
+import { quickActions } from "./hud/QuickActionButton.tsx";
+import { SelectionButtons } from "./hud/SelectionButtons.tsx";
 import { InventoryOverlay } from "./hud/InventoryOverlay.tsx";
 import { stepZoom, ZoomControls } from "./hud/ZoomControls.tsx";
 import { NotesOverlay } from "./hud/NotesOverlay.tsx";
@@ -43,7 +45,7 @@ import { useCompactRoom } from "./hud/useCompactRoom.ts";
 import { type ReplayHud, ReplayHudProvider } from "./hud/replayHud.tsx";
 import { TipCard } from "./hud/TipCard.tsx";
 import { useKeyboardOverRoom } from "./hud/useKeyboardOverRoom.ts";
-import { nextInStack, resolveTarget, sameTarget } from "./hud/targets.ts";
+import { nextInStack, optionsOn, resolveTarget, sameTarget } from "./hud/targets.ts";
 import { useRoomFocus } from "./hud/useRoomFocus.ts";
 import { useBackButton } from "./hud/backButton.ts";
 import { TopBar } from "./hud/TopBar.tsx";
@@ -689,6 +691,11 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   });
   const teleportStable = useStable((room: RoomId) => kubeStable("teleport", room));
   const openInspectPanel = useCallback(() => showPanelStable("inspect"), [showPanelStable]);
+  // What stands over the selection in the room. Nothing of yours on camera or in a game you only watch.
+  const inspectSelection = mobile && !observer ? openInspectPanel : undefined;
+  const quick = readOnly || watching || observer || onCamera ? [] : quickActions(optionsOn(view, target));
+  const hasSelectionButtons = inspectSelection !== undefined || quick.length > 0;
+  const selectionButtons = hasSelectionButtons ? <SelectionButtons view={view} target={target} quick={quick} onAction={actStable} onInspect={inspectSelection} /> : null;
   const mapData: MapData = {
     here: you.room,
     youId: observer ? undefined : you.id,
@@ -870,7 +877,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                   refusedWalk,
                 }}
                 camera={{ zoom, pan, fogDepth }}
-                selection={{ target: selectedOrNull, door: selectedDoor, inventoryOpen: focus === "inventory" }}
+                selection={{ target: selectedOrNull, door: selectedDoor, inventoryOpen: focus === "inventory", buttons: selectionButtons }}
                 on={{
                   // A replay and a phone count a door's two taps in tapDoor instead, so the dblclick after them doesn't switch twice.
                   move: onWatchRoom || camera || mobile ? ignoreMove : move,
@@ -879,7 +886,6 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                   select: toggleSelect,
                   clear: () => select(null),
                   doorTap: tapDoor,
-                  inspect: mobile && !observer ? openInspectPanel : undefined,
                   openInventory: () => openChange.inventory(true),
                   zoomStep: (dir) => setZoom(stepZoom(zoom, dir) ?? zoom),
                   pan: setPan,

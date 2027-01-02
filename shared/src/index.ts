@@ -20,6 +20,7 @@ export * from "./notes.ts";
 export * from "./postGame.ts";
 export * from "./actions.ts";
 export * from "./actionTarget.ts";
+export * from "./exposure.ts";
 export * from "./log.ts";
 export * from "./modifiers.ts";
 export { COLD_BLOODED } from "./modifiers/skills/cold_blood.ts";

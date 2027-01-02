@@ -71,6 +71,13 @@ main.game .panel.room-overlay-panel {
   display: flex;
   flex-direction: column;
 }
+/* The title bar's deeper cyan, the open tab's too, around the two zones, which keep the card's own colour (owner, 2027-01-02). */
+.inventory-popup .cut-card.outlined-card {
+  background: var(--terminal-header-bg);
+}
+.inventory-popup .item-zone {
+  background: var(--terminal-bg);
+}
 .inventory-popup .self-cards {
   min-height: 0;
   overflow-y: auto;
@@ -185,8 +192,8 @@ main.game .panel.room-overlay-panel {
   border: 1px solid var(--outline);
   border-radius: var(--panel-radius);
 }
-/* Inventory is a column three slots tall (a fourth slot starts a second column), sized to its slots; the room zone
-   takes whatever is left. Both layouts. */
+/* Desktop: inventory is a column three slots tall (a fourth slot starts a second column), sized to its slots; the room zone
+   takes whatever is left. */
 .item-column.carried {
   flex: none;
 }
@@ -211,21 +218,56 @@ main.game .panel.room-overlay-panel {
   grid-auto-columns: var(--tile, var(--item-tile));
 }
 
-/* Phone: the two zones sit side by side; tiles stay at a finger's size (no smaller tiles), and the room zone scrolls
-   past the rows that fit. */
+/* Phone: your inventory in rows under the room's items, near the thumb; tiles stay at a finger's size (no smaller tiles),
+   and the room zone scrolls past the rows that fit. */
 @media (max-width: 1023px) {
   .inventory-overlay {
     --tile: var(--item-tile-phone);
   }
   .self-cards {
-    flex-direction: row;
+    flex-direction: column;
+  }
+  .item-column:not(.carried) {
+    min-height: calc(var(--item-tile-phone) + 3rem); /* its heading and one row, however short the screen */
+  }
+  .self-cards .item-zone[data-zone="inventory"] .item-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, var(--tile));
+    grid-template-rows: none;
+  }
+  /* The other zone is above or below, so a swipe any way drags a tile, unless its grid needs the vertical ones to scroll. */
+  .self-cards .item-grid:not([data-scrolls]) .item-tile {
+    touch-action: none;
   }
   .self-cards .item-grid,
   .self-cards .item-grid[data-compact] {
     --tile: var(--item-tile-phone);
   }
 }
-
+/* The selected item's actions (ItemActionBar): floating buttons, no panel behind them, in a row. */
+.item-actions-positioner {
+  z-index: 50; /* as the tooltips (tooltip.css) */
+  pointer-events: none;
+}
+.item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  max-width: var(--available-width);
+  outline: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 1px 2px rgb(0 0 30 / 0.5)); /* apart from the tiles, which are as blue */
+}
+/* A pressed button's own card takes the details' place while it is open. */
+body:has(.item-actions [data-popup-open]) .item-details {
+  visibility: hidden;
+}
+/* A quick action (QuickActionButton) is one icon, at its art's own size. */
+.quick-action.icon-regular img {
+  width: auto;
+  height: auto;
+  zoom: var(--ui-art-1);
+}
 
 /* The trackers button (#673, TrackersOverlay, a RoomOverlay): just left of the sack,
    and a panel in the shared band. */

@@ -12,7 +12,10 @@ import { HP_ICON, MUSH_ICON, STATUS_ICONS } from "../art/assets.ts";
 import { RichText } from "../emotes/Emote.tsx";
 import { SINGLE_PRESS_ACTIONS, useDoublePress } from "./DoublePress.tsx";
 import { useConnected } from "../gameTransportContext.tsx";
-import { affordable, blurredVision, type Action, type ActionOption, type ItemTypeId, type PlayerView } from "@mush2/shared";
+import { affordable, blurredVision, exposureOf, type Action, type ActionOption, type ItemTypeId, type PlayerView } from "@mush2/shared";
+
+/** Where a button's card opens when not right under it: past all of `anchor`, so it covers none of the buttons in it. */
+export type CardPlace = { anchor: HTMLElement | null; side: "top" | "bottom" } | undefined;
 
 /** A button that does the action on a double press (useDoublePress; one press for SINGLE_PRESS_ACTIONS or `singlePress`), or the disabled one with the reason when you lack the points. */
 export function ActionButton(props: {
@@ -23,17 +26,21 @@ export function ActionButton(props: {
   className?: string;
   hint?: string | undefined;
   singlePress?: boolean;
+  cardPlace?: CardPlace;
+  /** What heads the card, for a button that doesn't say it itself (a quick action's name, cost and chance). */
+  cardHead?: ReactNode;
   switchProps?: { checked: boolean; label: string };
   radioProps?: { checked: boolean };
 }) {
-  const { view, option, children, hint, switchProps, radioProps } = props;
+  const { view, option, children, hint, cardPlace, cardHead, switchProps, radioProps } = props;
   // Pink Eye blurs the buttons' text (blurredVision); the card that opens from one stays readable.
-  const className = blurredVision(view) ? [props.className, "blurred-vision"].filter(Boolean).join(" ") : props.className;
+  const classes = [props.className, blurredVision(view) && "blurred-vision", exposureOf(view, option.action) && "exposed"];
+  const className = classes.filter(Boolean).join(" ") || undefined;
   // While the game socket is down nothing can go out, so every action waits, saying why (#590).
   const connected = useConnected();
   if (!affordable(option) || !connected) {
     return (
-      <DisabledActionButton view={view} blocked={option} offline={!connected} className={className} hint={hint} switchProps={switchProps} radioProps={radioProps}>
+      <DisabledActionButton view={view} blocked={option} offline={!connected} className={className} hint={hint} cardPlace={cardPlace} cardHead={cardHead} switchProps={switchProps} radioProps={radioProps}>
         {children}
       </DisabledActionButton>
     );
@@ -49,6 +56,8 @@ function EnabledActionButton({
   className,
   hint,
   singlePress,
+  cardPlace,
+  cardHead,
   switchProps,
   radioProps,
 }: {
@@ -59,6 +68,8 @@ function EnabledActionButton({
   className?: string | undefined;
   hint?: string | undefined;
   singlePress?: boolean | undefined;
+  cardPlace?: CardPlace;
+  cardHead?: ReactNode;
   switchProps?: { checked: boolean; label: string } | undefined;
   radioProps?: { checked: boolean } | undefined;
 }) {
@@ -94,15 +105,15 @@ function EnabledActionButton({
     </button>
   );
   const { i18n } = useTranslation();
-  if (!hasDetails(view, option, hint, i18n.exists(`actionDescriptions.${option.action.type}`))) return button;
+  if (cardHead === undefined && !hasDetails(view, option, hint, i18n.exists(`actionDescriptions.${option.action.type}`))) return button;
   return (
     <Popover.Root>
       <Popover.Trigger openOnHover delay={200} render={button} />
       <Popover.Portal>
-        <Popover.Positioner sideOffset={6}>
+        <Popover.Positioner {...cardPlace} sideOffset={6}>
           {/* Only text: the focus stays on the button, or goes to the terminal or window it opened. */}
           <Popover.Popup className="tooltip resource-card status-card" initialFocus={false}>
-            <ActionDetails view={view} option={option} hint={hint} />
+            <ActionDetails view={view} option={option} hint={hint} head={cardHead} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -114,9 +125,10 @@ function EnabledActionButton({
  * The card under an action button: its description (`actionDescriptions.<type>`, one per action type, #572), the hint its caller
  * passes, and for food what eating it does; then, below a rule so they aren't read as eating's effects, its odds of
  * making you dirty or hurting you, each only when it isn't zero, and for a `spore`-tagged action that it triggers any
- * MycoAlarm on the floor (mycoalarm.ts), so a Mush knows which abilities give them away. `above` is anything the caller shows first (a reason).
+ * MycoAlarm on the floor (mycoalarm.ts), so a Mush knows which abilities give them away. `head` is its heading, if any, and `above`
+ * anything the caller shows before the rest (a reason).
  */
-function ActionDetails({ view, option, hint, above }: { view: PlayerView; option: ActionOption; hint?: string | undefined; above?: ReactNode }) {
+function ActionDetails({ view, option, hint, head, above }: { view: PlayerView; option: ActionOption; hint?: string | undefined; head?: ReactNode; above?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const key = `actionDescriptions.${option.action.type}`;
   const type = consumedType(view, option);
@@ -125,10 +137,13 @@ function ActionDetails({ view, option, hint, above }: { view: PlayerView; option
   const injury = Math.round(option.injury * 100);
   const alarm = option.tags.includes("spore");
   const risky = dirt > 0 || injury > 0 || alarm;
-  const body = above !== undefined || description !== undefined || hint !== undefined || type !== undefined;
+  const exposure = exposureOf(view, option.action);
+  const body = head !== undefined || above !== undefined || exposure !== null || description !== undefined || hint !== undefined || type !== undefined;
   return (
     <>
+      {head !== undefined && <strong className="action-card-head">{head}</strong>}
       {above}
+      {exposure && <p className="action-reason">{t(($) => $.actions.exposed[exposure])}</p>}
       {description !== undefined && (
         <p>
           <RichText text={description} />
@@ -169,7 +184,7 @@ function ActionDetails({ view, option, hint, above }: { view: PlayerView; option
 
 /** Whether `ActionDetails` would show anything for an enabled button, so one with nothing to say gets no card. */
 function hasDetails(view: PlayerView, option: ActionOption, hint: string | undefined, hasDescription: boolean): boolean {
-  return hasDescription || hint !== undefined || consumedType(view, option) !== undefined || option.dirt > 0 || option.injury > 0 || option.tags.includes("spore");
+  return hasDescription || exposureOf(view, option.action) !== null || hint !== undefined || consumedType(view, option) !== undefined || option.dirt > 0 || option.injury > 0 || option.tags.includes("spore");
 }
 
 /** The type of the item a consume action eats, so its button can say what it does. */
@@ -186,6 +201,8 @@ export function DisabledActionButton({
   children,
   className,
   hint,
+  cardPlace,
+  cardHead,
   switchProps,
   radioProps,
 }: {
@@ -196,6 +213,8 @@ export function DisabledActionButton({
   children?: ReactNode;
   className?: string;
   hint?: string | undefined;
+  cardPlace?: CardPlace;
+  cardHead?: ReactNode;
   switchProps?: { checked: boolean; label: string } | undefined;
   radioProps?: { checked: boolean } | undefined;
 }) {
@@ -222,9 +241,9 @@ export function DisabledActionButton({
         {children}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner sideOffset={6}>
+        <Popover.Positioner {...cardPlace} sideOffset={6}>
           <Popover.Popup className="tooltip resource-card status-card">
-            <ActionDetails view={view} option={blocked} hint={hint} above={<p className="action-reason">{reason}</p>} />
+            <ActionDetails view={view} option={blocked} hint={hint} head={cardHead} above={<p className="action-reason">{reason}</p>} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

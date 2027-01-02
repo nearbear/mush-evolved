@@ -984,6 +984,11 @@
     "dirtChance": "Sale {{percent}} %",
     "injuryChance": "Blessure {{percent}} %",
     "triggersMycoAlarm": "Déclenche les Mycoalarmes au sol",
+    "exposed": {
+      "outcast": "Vous êtes un paria : tout le monde le verra.",
+      "camera": "La caméra de cette pièce le montrera à tout le monde.",
+      "crew": "Quelqu'un d'autre est dans cette pièce et le verra."
+    },
     "claimSlot": "Prendre",
     "withdrawSlot": "Se retirer",
     "markDone": "Marquer comme fait",

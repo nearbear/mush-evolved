@@ -17,7 +17,7 @@ const CORE = "NERON's core";
 const COMS = "Communications center";
 
 /** Whose view of the made-up game (fakeGame.ts) a screen shows. */
-export type Seat = "human" | "mush" | "dead" | "watchman" | "watching" | "projects" | "session" | "ended" | "texts" | "comms" | "scheduled" | "hangman" | "hangmanWon" | "namingSubmit" | "namingVote" | "namingWon";
+export type Seat = "human" | "mush" | "dead" | "watchman" | "watching" | "projects" | "session" | "ended" | "texts" | "broken" | "comms" | "scheduled" | "hangman" | "hangmanWon" | "namingSubmit" | "namingVote" | "namingWon";
 /** A seat's view, or a spectator's (#846). */
 export type Viewer = Seat | "spectator";
 /** The finished game the replay screen opens (fakeGame.ts `fakeReplay`). */
@@ -66,6 +66,13 @@ const commsMinigames = (seat: Seat, then: (page: Page) => Promise<void> = stay):
   },
 });
 
+/** The first item of a zone of the open inventory, selected. */
+async function selectTile(page: Page, zone: "room" | "inventory"): Promise<void> {
+  await page.locator(".inventory-overlay .inventory-toggle").click();
+  await page.locator(`.inventory-popup [data-zone="${zone}"] button.item-tile`).first().click();
+  await page.locator(".item-actions button").first().waitFor();
+}
+
 /** The post-it you carry, opened from your inventory (#978). */
 const postIt = (then: (page: Page) => Promise<void> = stay): Screen => ({
   seat: "texts",
@@ -91,7 +98,7 @@ const minigame = (seat: Seat): Screen => ({
   },
 });
 
-async function panel(page: Page, size: Size, name: "Inspect" | "iTrackie"): Promise<void> {
+async function panel(page: Page, size: Size, name: "Inspect" | "Room" | "iTrackie"): Promise<void> {
   if (size === "phone") await page.locator(".bottom-nav").getByRole("button", { name: new RegExp(name) }).click();
 }
 
@@ -121,9 +128,16 @@ const row = (name: string) => async (page: Page) => {
 };
 
 /** Selects something in the room through the screen reader's list, which needs no canvas. */
-async function selectInRoom(page: Page, group: "people" | "equipment", name?: string): Promise<void> {
+async function selectInRoom(page: Page, group: "people" | "equipment" | "exits", name?: string): Promise<void> {
   const buttons = page.locator(`[data-group="${group}"] button`);
   await (name ? buttons.filter({ hasText: name }) : buttons).first().dispatchEvent("click");
+}
+
+/** Selects something broken in the room, whose quick actions then stand over it. */
+async function selectBroken(page: Page, size: Size, group: "equipment" | "exits", name: string): Promise<void> {
+  await selectInRoom(page, group, name);
+  await panel(page, size, "Room"); // the list opens Inspect on phones
+  await page.locator(".overhead-buttons [data-action=repair]").waitFor();
 }
 
 export const SCREENS: Record<string, Screen> = {
@@ -233,6 +247,9 @@ export const SCREENS: Record<string, Screen> = {
       await page.locator(".inventory-popup").waitFor();
     },
   },
+  // An item of each zone selected, its actions by it (ItemActionBar).
+  inventoryRoomItem: { seat: "human", open: (page) => selectTile(page, "room") },
+  inventoryCarriedItem: { seat: "human", open: (page) => selectTile(page, "inventory") },
   map: {
     seat: "human",
     open: async (page) => {
@@ -255,6 +272,9 @@ export const SCREENS: Record<string, Screen> = {
       await panel(page, size, "Inspect");
     },
   },
+  // The quick actions over something broken in the room: a terminal, then a door.
+  "broken-equipment": { seat: "broken", open: (page, size) => selectBroken(page, size, "equipment", TERMINAL) },
+  "broken-door": { seat: "broken", open: (page, size) => selectBroken(page, size, "exits", "broken") },
   // A Watchman (#713) picking a camera, then watching the room it is in.
   "camera-picker": {
     seat: "watchman",

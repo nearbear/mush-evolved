@@ -1,6 +1,7 @@
 // The room view's contract: what `RoomView` is given to draw, and what it calls back with. The groups may be new objects
 // on every render; what counts is whether the values in them changed.
 
+import type { ReactNode } from "react";
 import type { EquipmentView, RoomId, ShipLayout, SpotFacing, Target } from "@mush2/shared";
 import type { LogPop } from "../scene/logPops.ts";
 import type { Bubble } from "../scene/useSpeechBubbles.ts";
@@ -94,6 +95,8 @@ export interface RoomSelection {
   door: RoomId | null;
   /** Whether the inventory overlay is currently open (highlights the room's shelf/locker). */
   inventoryOpen?: boolean;
+  /** Buttons to stand over whatever is selected, or null for none. */
+  buttons?: ReactNode;
 }
 
 /** What the player does in the room. */
@@ -112,8 +115,6 @@ export interface RoomHandlers {
   clear: () => void;
   /** A single click or tap on any door, reachable or not. */
   doorTap: (to: RoomId) => void;
-  /** Phones: the button over whatever is selected opens the Inspect panel. Without it, there is no button. */
-  inspect?: (() => void) | undefined;
   /** The room's shelf/locker was clicked: open the inventory overlay. */
   openInventory?: () => void;
   /** One zoom step in (1) or out (-1), from the + and - keys while the room view has focus. */

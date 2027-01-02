@@ -1,10 +1,10 @@
-// The items stored in your room (left) and your inventory slots (right), as square icon tiles; the
+// The items stored in your room and your inventory slots (right of them on desktop, under them on phones), as square icon tiles; the
 // full name is a tooltip, and only skill books carry a label, their
 // skill. Drag a tile between the two zones to take or drop it; the zones light up only when the server listed that action as legal.
-// A mouse drags with native drag and drop; touch (where that is unreliable) drags with pointer events: a sideways
-// swipe from a tile drags it (a vertical one still scrolls the zone). Tapping a tile selects it (outlined), and its
-// Take/Drop is then on the Inspect panel; tapping it again, or the panel's background, deselects it.
-// On touch, which has no hover, the selected tile also shows the tooltip a mouse gets on hover. Shift-click on a tile takes or drops it directly.
+// A mouse drags with native drag and drop; touch (where that is unreliable) drags with pointer events: a swipe from a
+// tile drags it, except that in a zone with more rows than fit a vertical one scrolls (inventory.css). Tapping a tile selects it
+// (outlined), with its common actions by it (ItemActionBar); tapping it again, or the panel's background, deselects it.
+// On touch, which has no hover, what a mouse gets in the tooltip is above those actions. Shift-click on a tile takes or drops it directly.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,6 +15,7 @@ import { Hint } from "./IconButton.tsx";
 import { OverlayCard } from "./OverlayCard.tsx";
 import { TAB_ICONS } from "../art/assets.ts";
 import { ItemTooltipLabel } from "./ConsumeEffects.tsx";
+import { ItemActionBar } from "./ItemActionBar.tsx";
 import { ItemAttrIcons } from "./ItemAttrIcons.tsx";
 import { ItemFace } from "./ItemFace.tsx";
 import { ItemIcon } from "./ItemIcon.tsx";
@@ -42,25 +43,31 @@ const GAP = 6;
 
 /**
  * True when the items wouldn't fit the grid's space at full size (the grid then shrinks its tiles). The grid fills its
- * zone's height (inventory.css), so items take further rows of full-size tiles before shrinking.
+ * zone's height (inventory.css), so items take further rows of full-size tiles before shrinking. `scrolls` is whether
+ * there are more rows than it has room for.
  */
 function useOverflowsSpace(count: number) {
   const hasGrid = count > 0; // the grid unmounts when empty, so re-attach the observer when it returns
   const ref = useRef<HTMLUListElement>(null);
   const [size, setSize] = useState({ width: Infinity, height: Infinity });
+  const [scrolls, setScrolls] = useState(false);
   useEffect(() => {
+    void count; // another item can add a row without resizing the grid
     const el = ref.current;
     if (!hasGrid || !el) return;
-    const measure = () => setSize((old) => (old.width === el.clientWidth && old.height === el.clientHeight ? old : { width: el.clientWidth, height: el.clientHeight }));
+    const measure = () => {
+      setSize((old) => (old.width === el.clientWidth && old.height === el.clientHeight ? old : { width: el.clientWidth, height: el.clientHeight }));
+      setScrolls(el.scrollHeight > el.clientHeight);
+    };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     return () => ro.disconnect();
-  }, [hasGrid]);
+  }, [hasGrid, count]);
   // The tile is in rem, so it follows the UI scale (uiScale.ts): measure the root font size.
   const tile = TILE_REM * (typeof document === "undefined" ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
   const fit = (px: number) => Math.max(1, Math.floor((px + GAP) / (tile + GAP)));
-  return { ref, compact: count > fit(size.width) * fit(size.height) };
+  return { ref, scrolls, compact: count > fit(size.width) * fit(size.height) };
 }
 
 export function InventoryPanel({
@@ -85,7 +92,9 @@ export function InventoryPanel({
   const { t, i18n } = useTranslation();
   const [dragging, setDragging] = useState<{ id: string; from: Zone } | null>(null);
   const [over, setOver] = useState<Zone | null>(null);
-  const showSelectedHint = noHover();
+  const showDetails = noHover();
+  const [selectedTile, setSelectedTile] = useState<HTMLElement | null>(null);
+  const selectedItem = selected?.kind === "item" ? [...view.roomItems, ...view.inventory].find((i) => i.id === selected.id) : undefined;
   // A touch drag in progress: where the finger is, and the item's icon to draw under it.
   const [ghost, setGhost] = useState<{ x: number; y: number; item: ItemView } | null>(null);
   // The press that may become a touch drag; `moved` swallows the click that can follow the drag's release.
@@ -202,10 +211,10 @@ export function InventoryPanel({
     return (
       <li key={key} className="item-slot item-attr-host">
         <Hint
-          open={showSelectedHint && isSelected && !dragging}
           label={<ItemTooltipLabel name={displayName} type={item.type} view={view} />}
         >
           <button type="button"
+            ref={isSelected ? setSelectedTile : undefined}
             aria-label={displayName}
             aria-pressed={isSelected}
             className={`item-tile${isSelected ? " selected" : ""}${isDragging ? " dragging" : ""}`}
@@ -256,7 +265,7 @@ export function InventoryPanel({
       onClick={(e) => {
         // Tapping the background, not a tile or button, deselects (without walking or closing the panel, as a floor tap would).
         if (press.current?.moved) return; // the release of a touch drag
-        if (e.target instanceof Element && !e.target.closest("button, a, input, textarea")) onSelect(null);
+        if (e.target instanceof Element && !e.target.closest("button, a, input, textarea, .item-actions")) onSelect(null);
       }}
     >
       <section className="item-column">
@@ -265,7 +274,7 @@ export function InventoryPanel({
           {sortedRoomStacks.length === 0 ? (
             <p className="sub">{t(($) => $.inventory.nothingHere)}</p>
           ) : (
-            <ul className="item-grid" ref={roomGrid.ref} data-compact={roomGrid.compact || undefined}>
+            <ul className="item-grid" ref={roomGrid.ref} data-compact={roomGrid.compact || undefined} data-scrolls={roomGrid.scrolls || undefined}>
               {sortedRoomStacks.map((stack) => {
                 // The item the tile stands for (what a drag or shift-click takes): the selected one, else the first that no
                 // action of yours under way or queued already names, so taking again takes the next one of the stack.
@@ -300,6 +309,15 @@ export function InventoryPanel({
             </ul>
           </div>
         </section>
+      )}
+      {selectedItem && selectedTile && !dragging && (
+        <ItemActionBar
+          view={view}
+          item={selectedItem}
+          anchor={selectedTile}
+          details={showDetails ? <ItemTooltipLabel name={names.itemOf(selectedItem)} type={selectedItem.type} view={view} /> : undefined}
+          onAction={onAction}
+        />
       )}
       {ghost &&
         createPortal(

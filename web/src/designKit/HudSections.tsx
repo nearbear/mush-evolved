@@ -153,7 +153,7 @@ export function InventorySection() {
         <>
           <code>hud/InventoryOverlay.tsx</code>: the sack in the room&apos;s lower right (under <code>ZoomControls</code>) opens{" "}
           <code>InventoryPanel</code>: your slots and the room&apos;s floor, each item an <code>ItemIcon</code> with its{" "}
-          <code>ConsumeEffects</code>. Click the sack.
+          <code>ConsumeEffects</code>. Click the sack, then an item for its <code>ItemActionBar</code>.
         </>
       }
     >

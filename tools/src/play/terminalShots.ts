@@ -27,7 +27,7 @@ async function openTerminal(page: Page, phone: boolean, name: string) {
   const at = await hit(page, "equipment", name);
   if (phone) {
     await page.touchscreen.tap(at.x, at.y);
-    await page.locator(".overhead-inspect button").tap();
+    await page.locator(".overhead-buttons").getByRole("button", { name: "Inspect" }).tap();
     // Actions take a double press (useDoublePress).
     const access = page.locator(".inspect").getByRole("button", { name: /^Access/ });
     await access.tap();

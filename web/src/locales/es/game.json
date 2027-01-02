@@ -984,6 +984,11 @@
     "dirtChance": "Sucio {{percent}} %",
     "injuryChance": "Herida {{percent}} %",
     "triggersMycoAlarm": "Activa las Micoalarmas del suelo",
+    "exposed": {
+      "outcast": "Eres un paria: todos lo verán.",
+      "camera": "La cámara de esta sala se lo mostrará a todos.",
+      "crew": "Hay alguien más en esta sala y lo verá."
+    },
     "claimSlot": "Apuntarse",
     "withdrawSlot": "Retirarse",
     "markDone": "Marcar como hecho",

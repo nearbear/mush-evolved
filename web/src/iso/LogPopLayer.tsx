@@ -33,19 +33,22 @@ interface Overhead extends Box {
 }
 
 /** Everything over the heads in `room`, measured from the DOM without its transforms, so animations don't move it. */
-function overheads(room: HTMLElement): Overhead[] {
+function overheads(room: HTMLElement, zoom: number): Overhead[] {
   return [...room.querySelectorAll<HTMLElement>(".iso-badge-anchor")].flatMap((anchor) =>
     ([...anchor.children] as HTMLElement[]).map((el) => {
       // An all-seeing replay's Mush icon stands out to the left of the name.
       const role = el.querySelector<HTMLElement>(":scope > .overhead-role");
       const left = role ? role.offsetWidth + 2 : 0;
-      const height = Math.max(el.offsetHeight, role?.offsetHeight ?? 0);
+      // The selection's buttons keep their size on screen at any zoom (iso.css).
+      const scale = el.classList.contains("overhead-buttons") ? 1 / zoom : 1;
+      const elWidth = el.offsetWidth * scale;
+      const height = Math.max(el.offsetHeight * scale, role?.offsetHeight ?? 0);
       return {
         walker: anchor.dataset.walker!,
         // Each is centred over the head by a translate of half its width.
-        x: anchor.offsetLeft + el.offsetLeft - el.offsetWidth / 2 - left,
+        x: anchor.offsetLeft + el.offsetLeft - elWidth / 2 - left,
         y: anchor.offsetTop + el.offsetTop + el.offsetHeight - height - BOB,
-        width: el.offsetWidth + left,
+        width: elWidth + left,
         height: height + BOB,
       };
     }),
@@ -64,7 +67,7 @@ export function LogPopLayer({ stacks, panel, zoom, ref }: { stacks: readonly Pop
     measured.current = {
       nodes,
       sizes: nodes.map((n) => ({ width: n.offsetWidth, height: n.offsetHeight })),
-      heads: el.parentElement ? overheads(el.parentElement) : [],
+      heads: el.parentElement ? overheads(el.parentElement, zoom) : [],
       hud: [...(el.closest(".room-view")?.querySelectorAll(HUD) ?? [])].map((h) => {
         const r = h.getBoundingClientRect();
         return { x: r.left - from.left, y: r.top - from.top, width: r.width, height: r.height };

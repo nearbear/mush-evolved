@@ -132,8 +132,8 @@
 .iso-badge-anchor {
   /* What the name takes up over the head; everything else over it stacks above that. */
   --name-height: 0px;
-  /* What the Inspect button takes up: the lowest thing over the head, so it never moves and everything else goes above it. */
-  --inspect-height: 0px;
+  /* What the selection's buttons take up: the lowest thing over the head, so it never moves and everything else goes above it. */
+  --buttons-height: 0px;
   position: absolute;
   pointer-events: none;
 }
@@ -144,29 +144,29 @@
 .iso-badge-anchor.with-role {
   --name-height: 16px;
 }
-.iso-badge-anchor.inspecting {
-  --inspect-height: calc((2rem + 2px) / var(--overlay-zoom));
+.iso-badge-anchor.with-buttons {
+  --buttons-height: calc((2rem + 2px) / var(--overlay-zoom));
 }
-/* Phones: the Inspect button over what is selected (SceneOverlay). 2rem on screen at any zoom: the scene's scale is undone. */
-.overhead-inspect {
+/* The buttons over what is selected (SceneOverlay). The same size on screen at any zoom: the scene's scale is undone. */
+.overhead-buttons {
   position: absolute;
   left: 50%;
   bottom: 100%;
-  width: calc(2rem / var(--overlay-zoom));
-  height: calc(2rem / var(--overlay-zoom));
-  transform: translateX(-50%);
+  width: max-content;
+  transform: translateX(-50%) scale(calc(1 / var(--overlay-zoom)));
+  transform-origin: 50% 100%;
   pointer-events: auto;
 }
-.overhead-inspect > button {
-  transform: scale(calc(1 / var(--overlay-zoom)));
-  transform-origin: 0 0;
+.selection-buttons {
+  display: flex;
+  gap: var(--space-1);
 }
 /* A given name (SceneOverlay), nearest the head. Small, with a dark edge: people on neighbouring cells stand only 8px
    apart vertically or 32px sideways, and their names must stay readable. */
 .overhead-name {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--inspect-height));
+  bottom: calc(100% + var(--buttons-height));
   font-size: 10px;
   line-height: 11px;
   white-space: nowrap;
@@ -196,7 +196,7 @@
 .status-badges {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--name-height) + var(--inspect-height));
+  bottom: calc(100% + var(--name-height) + var(--buttons-height));
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -231,7 +231,7 @@
 .speech-bubbles {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--name-height) + var(--inspect-height));
+  bottom: calc(100% + var(--name-height) + var(--buttons-height));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -392,7 +392,7 @@
 .kit-progress.action-bar {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + var(--name-height) + var(--inspect-height));
+  bottom: calc(100% + var(--name-height) + var(--buttons-height));
   width: 40px;
   margin-bottom: 2px;
   border-radius: 4px;

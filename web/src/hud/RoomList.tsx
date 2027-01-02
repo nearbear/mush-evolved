@@ -144,7 +144,7 @@ export const RoomList = memo(function RoomList({
               <ul>
                 {g.entries.map((e) => (
                   <li key={e.key}>
-                    {"double" in e && !e.disabled ? (
+                    {"double" in e && e.double && !e.disabled ? (
                       <DoublePressButton onPress={e.onClick}>{e.label}</DoublePressButton>
                     ) : (
                       <button type="button" aria-disabled={"disabled" in e && e.disabled ? true : undefined} onClick={"disabled" in e && e.disabled ? undefined : e.onClick}>

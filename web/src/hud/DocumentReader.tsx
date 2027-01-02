@@ -9,17 +9,29 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { bustIcon } from "../art/assets.ts";
 import { useNames } from "../i18n/names.ts";
+import { Hint } from "./IconButton.tsx";
 import { ReportIconButton, useReportActions } from "./ReportDialog.tsx";
 import { useOpenRoomWindow } from "./roomWindow.ts";
 
-/** The Read button, in the Inspect panel's action list and styled like the actions. Opening is single-click: it spends nothing. */
-export function DocumentReader({ document, item }: { document: DocumentState; item: Pick<ItemView, "id" | "type"> }) {
+/** The Read button, in the Inspect panel's action list and the inventory's ItemActionBar (there as an `icon`), styled like the actions. Opening is single-click: it spends nothing. */
+export function DocumentReader({ document, item, className, icon }: { document: DocumentState; item: Pick<ItemView, "id" | "type">; className?: string; icon?: string }) {
   const { t } = useTranslation();
   const openWindow = useOpenRoomWindow();
+  const label = t(($) => $.document.read);
+  const open = () => openWindow({ kind: "document", document, item: item.id });
+  if (icon === undefined) {
+    return (
+      <button type="button" className={className} onClick={open}>
+        {label}
+      </button>
+    );
+  }
   return (
-    <button type="button" onClick={() => openWindow({ kind: "document", document, item: item.id })}>
-      {t(($) => $.document.read)}
-    </button>
+    <Hint label={label}>
+      <button type="button" className={className} aria-label={label} onClick={open}>
+        <img src={icon} alt="" />
+      </button>
+    </Hint>
   );
 }
 

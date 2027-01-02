@@ -465,6 +465,10 @@
 .action-reason {
   color: var(--warning);
 }
+/* A quick action's name, cost and chance over its card (QuickActionButton), its icon being all the button shows. */
+.action-card-head {
+  display: block;
+}
 /* An action card's dirt and injury odds: one per line, icon then text. */
 .action-risks {
   list-style: none;

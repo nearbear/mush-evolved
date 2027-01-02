@@ -968,6 +968,11 @@
     "dirtChance": "Dirty {{percent}}%",
     "injuryChance": "Injury {{percent}}%",
     "triggersMycoAlarm": "Triggers any MycoAlarm on the floor",
+    "exposed": {
+      "outcast": "You are an Outcast: everyone will see this.",
+      "camera": "The camera in this room will show this to everyone.",
+      "crew": "Someone else is in this room and will see this."
+    },
     "claimSlot": "Claim",
     "withdrawSlot": "Withdraw",
     "markDone": "Mark done",
