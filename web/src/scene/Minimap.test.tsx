@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadGameLocale } from "../i18n/index.ts";
-import { Minimap } from "./Minimap.tsx";
+import { MapOverlay } from "./Minimap.tsx";
 import type { MinimapPerson } from "./ShipPlanMap.tsx";
 
 globalThis.ResizeObserver ??= class {
@@ -33,7 +33,7 @@ async function show() {
   };
   await act(async () =>
     root.render(
-      <Minimap
+      <MapOverlay
         here="LABORATORY"
         youId="me"
         people={people}
@@ -44,7 +44,6 @@ async function show() {
         brokenEquipment={[{ id: "LABORATORY:GRAVITY_SIMULATOR", room: "LABORATORY", equipment: "GRAVITY_SIMULATOR" }]}
         open
         onOpenChange={() => {}}
-        hoverable
       />,
     ),
   );
@@ -54,7 +53,7 @@ async function show() {
 const point = (host: HTMLElement, label: string) => act(async () => host.querySelector<SVGPathElement>(`[aria-label^="${label}"]`)!.focus());
 const lines = () => [...document.querySelectorAll(".tooltip li")].map((li) => li.textContent);
 
-describe("the minimap's room tooltip", () => {
+describe("the full map's room tooltip", () => {
   it("lists fire and each person on a line of their own", async () => {
     const host = await show();
     expect(document.querySelector(".tooltip")).toBeNull();

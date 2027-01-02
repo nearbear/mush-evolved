@@ -182,7 +182,6 @@ describe("HUD components skip re-renders on room-only updates (#785)", () => {
           brokenDoors={view.brokenDoors}
           open={false}
           onOpenChange={noopVoid}
-          hoverable
         />
         <InventoryOverlay view={view} selected={target} onAction={noopVoid} onSelect={noopVoid} open={false} onOpenChange={noopVoid} />
         <TrackersOverlay view={view} open={false} onOpenChange={noopVoid} tab="research" onTab={noopVoid} />

@@ -57,7 +57,7 @@ import { popsUp, useLogPopups } from "./logPopups.ts";
 import { useSpeechBubbles } from "./scene/useSpeechBubbles.ts";
 import { WakeUpAnnouncement } from "./WakeUp.tsx";
 import { useNames } from "./i18n/names.ts";
-import { Minimap } from "./scene/Minimap.tsx";
+import { MapOverlay, Minimap, type MapData } from "./scene/Minimap.tsx";
 import { reportedBrokenEquipment } from "./scene/plan.ts";
 import { useMobile } from "./useMobile.ts";
 import { SpaceBackdrop } from "./SpaceBackdrop.tsx";
@@ -614,6 +614,18 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   const openInspectPanel = useCallback(() => showPanelStable("inspect"), [showPanelStable]);
   const pausedTag = useMemo(() => (botsPaused ? <BotsPausedTag pause={botsPaused} /> : null), [botsPaused]);
 
+  const mapData: MapData = {
+    here: you.room,
+    youId: observer ? undefined : you.id,
+    people: allPeople(view, observer),
+    unidentified: view.unidentified,
+    invalidMarkers: view.invalidMarkers,
+    reachable,
+    burningRooms: view.burningRooms,
+    brokenDoors: mapBrokenDoors,
+    brokenEquipment,
+  };
+
   // Lying in bed closes it: no terminal can be used from a bed (owner, 2026-12-02).
   const terminal =
     terminalId && you.lyingIn === undefined && view.actions.some((o) => o.action.type === "access" && o.action.equipment === terminalId)
@@ -881,23 +893,18 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                     <h2 id={roomTitleId}>{names.room(seenRoom)}</h2>
                   </div>
                 )}
-                <Minimap
-                  here={you.room}
-                  youId={observer ? undefined : you.id}
-                  people={allPeople(view, observer)}
-                  unidentified={view.unidentified}
-                  invalidMarkers={view.invalidMarkers}
-                  reachable={reachable}
-                  burningRooms={view.burningRooms}
-                  brokenDoors={mapBrokenDoors}
-                  brokenEquipment={brokenEquipment}
-                  open={focus === "map"}
-                  onOpenChange={openChange.map}
-                  hoverable={focus === "none" || focus === "map"}
-                  onTeleport={!observer && kube && you.cheats.includes("infiniteMp") ? teleportStable : undefined}
-                  onWatchRoom={onWatchRoom}
-                />
+                <Minimap {...mapData} open={focus === "map"} onOpenChange={openChange.map} />
               </div>
+            )}
+            {!inExpeditionScreen && (
+              <MapOverlay
+                {...mapData}
+                vertical={mobile}
+                open={focus === "map"}
+                onOpenChange={openChange.map}
+                onTeleport={!observer && kube && you.cheats.includes("infiniteMp") ? teleportStable : undefined}
+                onWatchRoom={onWatchRoom}
+              />
             )}
             {endShown ? (
               // Over the room view, which stays mounted underneath (the scene keeps its state).

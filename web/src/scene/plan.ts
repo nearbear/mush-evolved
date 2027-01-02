@@ -75,43 +75,147 @@ export function outlinePath(runs: CellRun[]): string {
     .join("");
 }
 
-/**
- * Where to draw `count` square icons in a room so that none touches or crosses
- * a wall. The icons are as big as `maxSize` (in cells) unless the room is too
- * narrow: then they shrink to the largest size
- * that fits, never below one cell (which always fits). Every icon in a room has
- * the same size. Positions are icon centres, spread evenly through the room in
- * reading order; more people than spots share spots.
- */
-export function iconSpots(runs: CellRun[], count: number, maxSize: number): { size: number; spots: { x: number; y: number }[] } {
-  const cells = new Set(runs.flatMap(([x, y, n]) => Array.from({ length: n }, (_, i) => `${x + i},${y}`)));
-  if (cells.size === 0) return { size: maxSize, spots: [] };
-  const xs = runs.flatMap(([x, , n]) => [x, x + n]);
-  const ys = runs.flatMap(([, y]) => [y, y + 1]);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+/** A point on the plan, in cells. */
+export interface Spot {
+  x: number;
+  y: number;
+}
 
-  // Does an icon of `size` centred here lie entirely on room cells?
-  const fits = (cx: number, cy: number, size: number) => {
-    const eps = 1e-9;
-    for (let x = Math.floor(cx - size / 2 + eps); x < Math.ceil(cx + size / 2 - eps); x++) {
-      for (let y = Math.floor(cy - size / 2 + eps); y < Math.ceil(cy + size / 2 - eps); y++) {
+/** Where a room's icons go: their centres, each icon `size` cells across. */
+export interface IconSpots {
+  size: number;
+  spots: Spot[];
+}
+
+/** How finely icons are placed, in cells. */
+const SPOT_STEP = 0.25;
+/** The most space between icons' centres, in icons, so a few people stay a group instead of going to the corners. */
+const WIDEST_GAP = 1.75;
+/** How far an icon may reach over the walls where the room is too full otherwise, in cells: two rooms' icons still can't meet. */
+const WALL_REACH = 0.5;
+
+/** Every centre where a square of `size` lies entirely on the room's cells. */
+function centersThatFit(runs: CellRun[], size: number): Spot[] {
+  const cells = new Set(runs.flatMap(([x, y, n]) => Array.from({ length: n }, (_, i) => `${x + i},${y}`)));
+  const half = size / 2;
+  const eps = 1e-9;
+  const fits = (cx: number, cy: number) => {
+    for (let x = Math.floor(cx - half + eps); x < cx + half - eps; x++) {
+      for (let y = Math.floor(cy - half + eps); y < cy + half - eps; y++) {
         if (!cells.has(`${x},${y}`)) return false;
       }
     }
     return true;
   };
-  const candidates = (size: number) => {
-    const found: { x: number; y: number }[] = [];
-    for (let y = y0; y <= y1; y += 0.5) for (let x = x0; x <= x1; x += 0.5) if (fits(x, y, size)) found.push({ x, y });
-    return found;
-  };
-
-  let size = maxSize;
-  let spots = candidates(size);
-  while (spots.length === 0 && size > 1) {
-    size = Math.max(1, Math.round((size - 0.2) * 10) / 10);
-    spots = candidates(size);
+  const left = Math.min(...runs.map(([x]) => x));
+  const right = Math.max(...runs.map(([x, , n]) => x + n));
+  const top = Math.min(...runs.map(([, y]) => y));
+  const bottom = Math.max(...runs.map(([, y]) => y + 1));
+  const found: Spot[] = [];
+  for (let y = top; y <= bottom; y += SPOT_STEP) {
+    for (let x = left; x <= right; x += SPOT_STEP) {
+      if (fits(x, y)) found.push({ x, y });
+    }
   }
-  if (count === 0) return { size, spots: [] };
-  return { size, spots: Array.from({ length: count }, (_, i) => spots[Math.floor(((i + 0.5) * spots.length) / count)]!) };
+  return found;
+}
+
+/** As many of `centers` as can be at least `gap` apart, across or down, in reading order. */
+function spacedOut(centers: Spot[], gap: number): Spot[] {
+  const kept: Spot[] = [];
+  const isFree = ({ x, y }: Spot) => kept.every((k) => Math.abs(k.x - x) >= gap || Math.abs(k.y - y) >= gap);
+  for (const center of centers) {
+    if (isFree(center)) kept.push(center);
+  }
+  return kept;
+}
+
+/** The middle of the box around `spots`. */
+function middleOf(spots: Spot[]): Spot {
+  const xs = spots.map((s) => s.x);
+  const ys = spots.map((s) => s.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+/** `spots` moved together to the middle of `centers`, or as they were where one of them would no longer be on a centre. */
+function centred(spots: Spot[], centers: Spot[]): Spot[] {
+  const from = middleOf(spots);
+  const to = middleOf(centers);
+  const toStep = (n: number) => Math.round(n / SPOT_STEP) * SPOT_STEP;
+  const moved = spots.map((s) => ({ x: s.x + toStep(to.x - from.x), y: s.y + toStep(to.y - from.y) }));
+  const allowed = new Set(centers.map((c) => `${c.x},${c.y}`));
+  return moved.every((m) => allowed.has(`${m.x},${m.y}`)) ? moved : spots;
+}
+
+/** `count` of `centers`, as far apart as they go up to WIDEST_GAP, or null where icons of `size` would overlap. */
+function spotsApart(centers: Spot[], count: number, size: number): Spot[] | null {
+  for (const share of [WIDEST_GAP, 1.5, 1.25, 1.1, 1]) {
+    const apart = spacedOut(centers, size * share);
+    if (apart.length < count) continue;
+    const chosen = Array.from({ length: count }, (_, i) => apart[Math.floor(((i + 0.5) * apart.length) / count)]!);
+    return centred(chosen, centers);
+  }
+  return null;
+}
+
+/**
+ * Where to draw `count` square icons in a room so that none covers another (owner, 2027-01-01): at the first of `sizes` (in cells,
+ * largest first) that leaves space for all of them inside the walls, else at the last, reaching a little over the walls, else
+ * smaller than any of them. Past what fits at one cell each, people share spots.
+ */
+export function iconSpots(runs: CellRun[], count: number, sizes: readonly number[]): IconSpots {
+  const smallest = sizes.at(-1) ?? 1;
+  if (count === 0 || runs.length === 0) return { size: smallest, spots: [] };
+  for (const size of sizes) {
+    const spots = spotsApart(centersThatFit(runs, size), count, size);
+    if (spots) return { size, spots };
+  }
+  for (let size = smallest; size > 1; size -= 0.2) {
+    const spots = spotsApart(centersThatFit(runs, size - 2 * WALL_REACH), count, size);
+    if (spots) return { size, spots };
+  }
+  const centers = centersThatFit(runs, 1);
+  const spots = spotsApart(centers, count, 1);
+  return { size: 1, spots: spots ?? Array.from({ length: count }, (_, i) => centers[Math.floor(((i + 0.5) * centers.length) / count)]!) };
+}
+
+/** Where people's squares go on the minimap: top-left cells, each square `size` cells across. */
+export interface SquareSpots {
+  size: number;
+  spots: { x: number; y: number }[];
+}
+
+/** Every square of `size` cells that fits in the room with a clear cell all round it, so none touches a wall or another. */
+function clearSquares(runs: CellRun[], size: number): SquareSpots["spots"] {
+  const cells = new Set(runs.flatMap(([x, y, n]) => Array.from({ length: n }, (_, i) => `${x + i},${y}`)));
+  const isClear = (left: number, top: number) => {
+    for (let x = left - 1; x <= left + size; x++) {
+      for (let y = top - 1; y <= top + size; y++) {
+        if (!cells.has(`${x},${y}`)) return false;
+      }
+    }
+    return true;
+  };
+  const found: SquareSpots["spots"] = [];
+  const isFree = (x: number, y: number) => found.every((s) => Math.abs(s.x - x) > size || Math.abs(s.y - y) > size);
+  const rows = [...runs].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (const [left, y, length] of rows) {
+    for (let x = left; x < left + length; x++) {
+      if (isClear(x, y) && isFree(x, y)) found.push({ x, y });
+    }
+  }
+  return found;
+}
+
+/**
+ * `count` squares of 2 cells spread through a room, or of 1 cell in a room too full for those. Past what fits even then,
+ * only as many as do: they never touch a wall or each other (owner, 2027-01-01).
+ */
+export function squareSpots(runs: CellRun[], count: number): SquareSpots {
+  const large = clearSquares(runs, 2);
+  const size = count <= large.length ? 2 : 1;
+  const all = size === 2 ? large : clearSquares(runs, 1);
+  const shown = Math.min(count, all.length);
+  const spots = Array.from({ length: shown }, (_, i) => all[Math.floor(((i + 0.5) * all.length) / shown)]!);
+  return { size, spots };
 }

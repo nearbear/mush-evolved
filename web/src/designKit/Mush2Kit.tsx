@@ -13,6 +13,7 @@ import { GameScreenSection } from "./GameScreenSection.tsx";
 import { InspectSection, InventorySection, ItemAttrIconsSection, RoomCornerSection, ShipOverlaySection, StatusIconsSection, TopBarSection } from "./HudSections.tsx";
 import { AccountSection, CharacterPickerSection } from "./LobbySections.tsx";
 import { IconButtonsSection } from "./IconButtonsSection.tsx";
+import { MapSection } from "./MapSection.tsx";
 import { PrimitivesSection } from "./PrimitivesSection.tsx";
 import "./mush2Kit.css";
 
@@ -50,6 +51,7 @@ const GROUPS: [heading: string, pages: Page[]][] = [
       { id: "top-bar", label: "Top bar", Section: TopBarSection, game: true },
       { id: "self-hud", label: "Self HUD", Section: SelfHudSection, game: true },
       { id: "ship-overlay", label: "Ship card (phone)", Section: ShipOverlaySection, game: true },
+      { id: "ship-map", label: "Ship map", Section: MapSection, game: true },
       { id: "inventory", label: "Inventory", Section: InventorySection, game: true },
       { id: "room-corners", label: "Queue and tips", Section: RoomCornerSection, game: true },
       { id: "status-icons", label: "Status icons", Section: StatusIconsSection, game: true },

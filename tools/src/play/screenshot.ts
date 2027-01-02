@@ -257,9 +257,9 @@ async function desktopSteps(page: Page, step: Step): Promise<void> {
   });
 
   await step("07-minimap", async () => {
-    const map = page.locator(".minimap");
-    await map.hover();
-    await page.locator(".minimap.expanded").waitFor();
+    await page.locator(".minimap").click();
+    const map = page.locator(".map-popup");
+    await map.waitFor();
     const at = await pointOnShape(page, map.locator(".minimap-room.reachable").first());
     await page.mouse.move(at.x, at.y);
     await page.locator(".tooltip", { hasText: at.title.replace(/ \(.*\)$/, "") }).waitFor(); // hover names the room
@@ -270,7 +270,7 @@ async function desktopSteps(page: Page, step: Step): Promise<void> {
 async function joinMobile(page: Page, name: string): Promise<void> {
   await join(page, name, "m00-picker", "last");
   await page.locator(".bottom-nav").waitFor();
-  if (await page.locator(".minimap.expanded").count()) throw new Error("the minimap should start collapsed");
+  if (await page.locator(".map-popup").count()) throw new Error("the full map should start closed");
 }
 
 /** The phone pass: taps, the Inspect button over what is selected, panel switching, a wide room, and landscape. */
@@ -400,10 +400,9 @@ async function mobileSteps(page: Page, step: Step): Promise<void> {
   });
 
   await step("m08-minimap", async () => {
-    const map = page.locator(".minimap");
-    const box = (await map.locator("svg").boundingBox())!;
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await page.locator(".minimap.expanded").waitFor();
+    await page.locator(".minimap").tap();
+    const map = page.locator(".map-popup");
+    await map.waitFor();
     await noSideScroll(page);
     const at = await pointOnShape(page, map.locator(".minimap-room.reachable").first());
     // Tap through Playwright's hit test (it retries while the map settles) rather than at fixed coordinates.

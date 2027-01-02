@@ -281,7 +281,8 @@
 .room-view:not(:has(> .inventory-overlay)):not(:has(> .trackers-overlay)) .notes-controls {
   right: 0.5rem;
 }
-.trackers-popup {
+.trackers-popup,
+.map-popup {
   display: flex;
   flex-direction: column;
 }

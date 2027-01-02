@@ -231,6 +231,11 @@
 .m2k .m2k-room-tall {
   height: 22rem;
 }
+/* A phone's room view at 360px wide, for the full ship map. */
+.m2k .m2k-room-phone {
+  width: min(360px, calc(100vw - 32px));
+  height: 32rem;
+}
 
 /* Full-width figures, one under another (bars and the picker). */
 .m2k-stack {

@@ -52,6 +52,7 @@
 
 /* The Travel tab's minimap: fills the dialog width and highlights rooms on hover. */
 .kube-minimap {
+  position: relative;
   width: 100%;
 }
 

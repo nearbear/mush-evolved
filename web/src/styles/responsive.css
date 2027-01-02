@@ -210,12 +210,8 @@
     overflow-x: clip;
   }
 
-  /* At 360px the expanded plan is capped by max-width. */
-  .minimap {
+  .minimap-plan {
     --cell: var(--minimap-cell-phone);
-  }
-  .minimap.expanded {
-    --cell: var(--minimap-cell-phone-expanded);
   }
 
   /* As tall as the top bar's strip (top-bar.css): a 2.5rem row with 4px above and below, the rim counted in the top. */

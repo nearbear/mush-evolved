@@ -233,6 +233,13 @@ export const SCREENS: Record<string, Screen> = {
       await page.locator(".inventory-popup").waitFor();
     },
   },
+  map: {
+    seat: "human",
+    open: async (page) => {
+      await page.locator(".minimap").click();
+      await page.locator(".map-popup").waitFor();
+    },
+  },
   notes: {
     seat: "human",
     open: async (page) => {

@@ -11,12 +11,13 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 
 export type RoomFocus = "none" | "inventory" | "notes" | "trackers" | "ship" | "map";
 
-/** The toggle each overlay returns keyboard focus to when Escape closes it (the minimap has none). */
+/** The toggle each overlay returns keyboard focus to when Escape closes it. */
 const TOGGLES: Partial<Record<RoomFocus, string>> = {
   inventory: ".inventory-overlay .inventory-toggle",
   notes: ".notes-overlay .inventory-toggle",
   trackers: ".trackers-overlay .inventory-toggle",
   ship: ".ship-overlay .inventory-toggle",
+  map: ".minimap",
 };
 
 /** One step of backing out: `active` when there is something for it to close. */

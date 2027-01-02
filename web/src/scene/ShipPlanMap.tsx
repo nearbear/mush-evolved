@@ -2,7 +2,7 @@
 // Superkube's Travel tab. Presentational only.
 
 import { Tooltip } from "@base-ui/react/tooltip";
-import { useId, useMemo, useState, type PointerEvent } from "react";
+import { useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import planJson from "@mush2/assets/derived/ship-plan.json";
 import { doorId, type DoorId, type InvalidMarker, type OtherPlayerView, type RoomId, type ShipPlan } from "@mush2/shared";
@@ -10,27 +10,26 @@ import { BROKEN_ICON, FIRE_ICON, MUSH_ICON, bustIcon } from "../art/assets.ts";
 import { useNames } from "../i18n/names.ts";
 import { URGENT_EQUIPMENT } from "../hud/alarmEquipment.ts";
 import { GameTip } from "../hud/GameTip.tsx";
-import { cellsPath, equipmentRuns, iconSpots, runsPath, type MinimapBrokenEquipment } from "./plan.ts";
+import { MapIcons, type IconRoom, type MapIcon } from "./MapIcons.tsx";
+import { cellsPath, equipmentRuns, runsPath, squareSpots, type MinimapBrokenEquipment, type SquareSpots } from "./plan.ts";
 import "../hud/dialogs.css";
 
 export const SHIP_PLAN = planJson as ShipPlan;
 const shapes = SHIP_PLAN.rooms.map((r) => ({ id: r.id, runs: r.runs, d: runsPath(r.runs) }));
 const wallsPath = runsPath(SHIP_PLAN.walls);
-
-/** Biggest a person's icon gets, in map cells. It shrinks in rooms too narrow for it, so it never crosses a wall. */
-const ICON = 3.2;
+type Shape = (typeof shapes)[number];
 
 /**
- * `iconSpots` for a room holding `count` icons. The plan never changes, so each answer is computed once: the map
+ * `squareSpots` for a room holding `count` people. The plan never changes, so each answer is computed once: the map
  * re-renders on every view, and scanning all 27 rooms each time was most of its cost.
  */
-const spotCache = new Map<string, ReturnType<typeof iconSpots>>();
-function spotsFor(room: (typeof shapes)[number], count: number): ReturnType<typeof iconSpots> {
+const squareCache = new Map<string, SquareSpots>();
+function squaresFor(room: Shape, count: number): SquareSpots {
   const key = `${room.id}:${count}`;
-  let found = spotCache.get(key);
+  let found = squareCache.get(key);
   if (!found) {
-    found = iconSpots(room.runs, count, ICON);
-    spotCache.set(key, found);
+    found = squareSpots(room.runs, count);
+    squareCache.set(key, found);
   }
   return found;
 }
@@ -40,21 +39,14 @@ export type MinimapPerson = Pick<OtherPlayerView, "id" | "isBot" | "character" |
 /** One icon on the map. No `character`: unidentified. `invalid`: an iTrackie whose owner isn't there. */
 interface Marker {
   character?: OtherPlayerView["character"] | undefined;
-  you: boolean;
   invalid: boolean;
 }
 
 const isTouch = (e: PointerEvent) => e.pointerType === "touch";
 
-/** The red circle with a white X centred on the bottom right corner of an invalid marker's icon (owner, 2026-12-22), so it can overlap a wall. */
-function InvalidBadge({ x, y, size }: { x: number; y: number; size: number }) {
-  return (
-    <g className="minimap-invalid-badge" transform={`translate(${x + size / 2} ${y + size / 2}) scale(${size})`}>
-      <circle r={0.27} />
-      <path d="M-0.13 -0.13L0.13 0.13M0.13 -0.13L-0.13 0.13" />
-    </g>
-  );
-}
+/** Stands the plan on end, its front at the top: (x, y) goes to (height - y, x), as `standing` does for the icons over it. */
+const STANDING = `translate(${SHIP_PLAN.height} 0) rotate(90)`;
+const standing = (x: number, y: number) => ({ x: SHIP_PLAN.height - y, y: x });
 
 export function ShipPlanSvg({
   here,
@@ -68,6 +60,8 @@ export function ShipPlanSvg({
   brokenEquipment = [],
   pointed,
   interactive,
+  vertical = false,
+  squares = false,
   onPoint,
   onSelectRoom,
   onDoubleClickRoom,
@@ -75,18 +69,22 @@ export function ShipPlanSvg({
   onPointerUpRoom,
 }: {
   here?: RoomId;
-  /** Nothing when the view has no self (an observer): no dot gets the `.you` highlight. */
+  /** Whose room's tooltip says "You are here"; nothing when the view has no self (an observer). */
   youId?: string | undefined;
   people: MinimapPerson[];
   unidentified: RoomId[];
   /** iTrackies you can see are away from their owner (#802): drawn with an X badge. */
   invalidMarkers: readonly InvalidMarker[];
+  /** The minimap, too small for icons: people as plain squares, no names, and no iTrackies away from their owner. */
+  squares?: boolean;
   reachable?: Set<RoomId>;
   burningRooms?: readonly RoomId[];
   brokenDoors?: readonly DoorId[];
   brokenEquipment?: readonly MinimapBrokenEquipment[];
   pointed: RoomId | null;
   interactive: boolean;
+  /** Stood on end, the ship's front at the top. */
+  vertical?: boolean;
   onPoint: (room: RoomId | null) => void;
   onSelectRoom?: (room: RoomId) => void;
   /** A double click on a room (the minimap's dev teleport). */
@@ -97,35 +95,56 @@ export function ShipPlanSvg({
   const { t } = useTranslation();
   const names = useNames();
   const tipId = useId();
+  const svgRef = useRef<SVGSVGElement>(null);
   // The pointed room's shape, which the tooltip is placed against (the ref moves with `pointed`).
   const [anchor, setAnchor] = useState<SVGPathElement | null>(null);
   const tipRoom = interactive && anchor ? pointed : null;
 
-  const dots = useMemo(
-    () =>
-      shapes.flatMap((room) => {
-        const inside: Marker[] = [
-          ...people
-            .filter((p) => p.room === room.id)
-            .sort((a, b) => a.id.localeCompare(b.id))
-            .map((p) => ({ character: p.character, you: p.id === youId, invalid: false })),
-          ...unidentified.filter((r) => r === room.id).map(() => ({ you: false, invalid: false })),
-          ...invalidMarkers.filter((m) => m.room === room.id).map((m) => ({ character: m.character, you: false, invalid: true })),
-        ];
-        const { size, spots } = spotsFor(room, inside.length);
-        return spots.map((at, i) => ({ ...at, size, key: `${room.id}:${i}`, room: room.id, marker: inside[i]! }));
-      }),
-    [people, unidentified, invalidMarkers, youId],
-  );
+  const across = vertical ? SHIP_PLAN.height : SHIP_PLAN.width;
+  const down = vertical ? SHIP_PLAN.width : SHIP_PLAN.height;
+
+  const personSquares = useMemo(() => {
+    if (!squares) return [];
+    const rooms = [...people.map((p) => p.room), ...unidentified];
+    return shapes.flatMap((room) => {
+      const count = rooms.filter((r) => r === room.id).length;
+      const { size, spots } = squaresFor(room, count);
+      return spots.map((at, i) => ({ ...at, size, key: `${room.id}:${i}` }));
+    });
+  }, [squares, people, unidentified]);
+
+  const iconRoom = (room: Shape): IconRoom => {
+    const inside: Marker[] = [
+      ...people
+        .filter((p) => p.room === room.id)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((p) => ({ character: p.character, invalid: false })),
+      ...unidentified.filter((r) => r === room.id).map(() => ({ invalid: false })),
+      ...invalidMarkers.filter((m) => m.room === room.id).map((m) => ({ character: m.character, invalid: true })),
+    ];
+    const icons = inside.map(({ character, invalid }): MapIcon => {
+      const who = character !== undefined ? names.character(character) : t(($) => $.minimap.unidentified);
+      return {
+        src: character !== undefined ? bustIcon(character) : MUSH_ICON,
+        label: invalid ? t(($) => $.minimap.invalidMarker, { who }) : who,
+        unidentified: character === undefined,
+        invalid,
+      };
+    });
+    return { id: room.id, runs: room.runs, near: room.id === here, icons };
+  };
+  const iconRooms = squares ? [] : shapes.map(iconRoom).filter((room) => room.icons.length > 0);
 
   return (
     <>
       {/* biome-ignore lint/a11y/noSvgWithoutTitle: the enclosing section is labelled and each interactive room is labelled. */}
       <svg
-        viewBox={`0 0 ${SHIP_PLAN.width} ${SHIP_PLAN.height}`}
-        style={{ aspectRatio: `${SHIP_PLAN.width} / ${SHIP_PLAN.height}` }}
+        ref={svgRef}
+        viewBox={`0 0 ${across} ${down}`}
+        style={{ aspectRatio: `${across} / ${down}` }}
         onPointerUp={onPointerUpSvg}
       >
+        <g transform={vertical ? STANDING : undefined}>
         <path className="minimap-walls" d={wallsPath} />
         {shapes.map((r) => {
           const burning = burningRooms.includes(r.id);
@@ -187,34 +206,12 @@ export function ShipPlanSvg({
             />
           );
         })}
-        {dots.map(({ x, y, size, key, room, marker }) => {
-          const who = marker.character !== undefined ? names.character(marker.character) : t(($) => $.minimap.unidentified);
-          return (
-            <image
-              key={key}
-              className={[
-                "minimap-person",
-                marker.you && "you",
-                room === here && "near",
-                marker.character === undefined && "unidentified",
-                marker.invalid && "invalid",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              href={marker.character !== undefined ? bustIcon(marker.character) : MUSH_ICON}
-              x={x - size / 2}
-              y={y - size / 2}
-              width={size}
-              height={size}
-              preserveAspectRatio="xMidYMid meet"
-            >
-              <title>{marker.invalid ? t(($) => $.minimap.invalidMarker, { who }) : who}</title>
-            </image>
-          );
-        })}
-        {/* After every icon, so a neighbour never covers a badge. */}
-        {dots.map(({ x, y, size, key, marker }) => marker.invalid && <InvalidBadge key={key} x={x} y={y} size={size} />)}
+        {personSquares.map(({ key, x, y, size }) => (
+          <rect key={key} className="minimap-square" x={x} y={y} width={size} height={size} />
+        ))}
+        </g>
       </svg>
+      {!squares && <MapIcons rooms={iconRooms} svgRef={svgRef} columns={across} rows={down} place={vertical ? standing : undefined} />}
       <Tooltip.Root
         open={tipRoom !== null}
         // `pointed` decides when it shows; Escape goes on to the room view, which closes the map (useRoomFocus).

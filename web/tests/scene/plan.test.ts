@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import planJson from "@mush2/assets/derived/ship-plan.json";
 import type { CellRun, ShipPlan } from "@mush2/shared";
-import { cellsPath, equipmentRuns, iconSpots, outlinePath, reportedBrokenEquipment, runsPath } from "../../src/scene/plan.ts";
+import { cellsPath, equipmentRuns, iconSpots, outlinePath, reportedBrokenEquipment, runsPath, squareSpots } from "../../src/scene/plan.ts";
 
 const plan = planJson as ShipPlan;
 
@@ -31,33 +31,57 @@ describe("iconSpots", () => {
     return true;
   };
 
-  it("keeps every icon clear of the walls in every room of the real plan", () => {
+  const SIZES = [3.2, 1.6];
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }, size: number) =>
+    Math.abs(a.x - b.x) >= size - 1e-6 || Math.abs(a.y - b.y) >= size - 1e-6;
+
+  it("never covers one icon with another, or goes more than half a cell over the walls, in every room of the real plan", () => {
     for (const room of plan.rooms) {
       for (const n of [1, 3, 8, 40]) {
-        const { size, spots } = iconSpots(room.runs, n, 3.2);
+        const { size, spots } = iconSpots(room.runs, n, SIZES);
+        const where = `${room.id} with ${n}`;
         expect(spots).toHaveLength(n);
         expect(size).toBeGreaterThanOrEqual(1);
         expect(size).toBeLessThanOrEqual(3.2);
-        for (const p of spots) expect(clear(room.runs, p, size), `${room.id} with ${n}`).toBe(true);
+        // One of the given sizes stays inside the walls; a smaller one may reach half a cell over them.
+        const inside = SIZES.includes(size) && spots.every((p) => clear(room.runs, p, size));
+        if (!inside) for (const p of spots) expect(clear(room.runs, p, size - 1), where).toBe(true);
+        if (size === 1) continue; // past what fits, people share spots
+        for (const [i, p] of spots.entries()) {
+          for (const q of spots.slice(i + 1)) expect(apart(p, q, size), where).toBe(true);
+        }
       }
     }
   });
 
-  it("uses the full size where it fits and shrinks in narrow rooms", () => {
-    expect(iconSpots([[0, 0, 10], [0, 1, 10], [0, 2, 10], [0, 3, 10]], 1, 3.2).size).toBe(3.2);
-    const corridor = iconSpots([[0, 0, 10], [0, 1, 10]], 1, 3.2);
+  it("uses the largest size that fits", () => {
+    const room: CellRun[] = [[0, 0, 10], [0, 1, 10], [0, 2, 10], [0, 3, 10]];
+    expect(iconSpots(room, 1, SIZES).size).toBe(3.2);
+    const corridor = iconSpots([[0, 0, 10], [0, 1, 10]], 1, [3.2, 2]);
     expect(corridor.size).toBe(2);
-    expect(corridor.spots[0]!.y).toBe(1);
-  });
-
-  it("spreads people out instead of stacking them", () => {
-    const { spots } = iconSpots([[0, 0, 12], [0, 1, 12]], 3, 2);
-    expect(new Set(spots.map((p) => p.x)).size).toBe(3);
+    expect(corridor.spots).toEqual([{ x: 5, y: 1 }]);
   });
 
   it("handles an empty room and nobody", () => {
-    expect(iconSpots([], 2, 3).spots).toEqual([]);
-    expect(iconSpots([[0, 0, 3]], 0, 3).spots).toEqual([]);
+    expect(iconSpots([], 2, [3]).spots).toEqual([]);
+    expect(iconSpots([[0, 0, 3]], 0, [3]).spots).toEqual([]);
+  });
+});
+
+describe("squareSpots", () => {
+  it("keeps every square a cell clear of the walls and the others, in every room of the real plan", () => {
+    for (const room of plan.rooms) {
+      const cells = new Set(room.runs.flatMap(([x, y, n]) => Array.from({ length: n }, (_, i) => `${x + i},${y}`)));
+      for (const n of [0, 1, 3, 8, 40]) {
+        const { size, spots } = squareSpots(room.runs, n);
+        expect(spots.length).toBeLessThanOrEqual(n);
+        if (n > 0) expect(spots.length, room.id).toBeGreaterThan(0);
+        for (const [i, p] of spots.entries()) {
+          for (let x = p.x - 1; x <= p.x + size; x++) for (let y = p.y - 1; y <= p.y + size; y++) expect(cells.has(`${x},${y}`), room.id).toBe(true);
+          for (const q of spots.slice(i + 1)) expect(Math.abs(p.x - q.x) > size || Math.abs(p.y - q.y) > size, room.id).toBe(true);
+        }
+      }
+    }
   });
 });
 
