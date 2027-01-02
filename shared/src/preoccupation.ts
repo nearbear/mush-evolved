@@ -21,7 +21,7 @@ export type Preoccupation = "bed" | "terminal" | "camera" | "push";
 /** Something the player themselves does. */
 export interface OwnAction {
   action: Action;
-  def: { readonly timed: boolean; readonly endsWatching: boolean };
+  def: { readonly endsLying: boolean; readonly endsWatching: boolean };
   visibility: ActionVisibility;
 }
 
@@ -41,10 +41,10 @@ interface Kind {
 const pushOf = (state: GameState, p: PlayerState): PlayerState | undefined => (p.pushedBy !== undefined ? p : pushing(state, p));
 
 const KINDS: Record<Preoccupation, Kind> = {
-  // Any timed action ends it, from the moment it is queued. Silent, but an attack writes `draggedFromBed`.
+  // Any timed action but picking a skill ends it (`Action.endsLying`), from the moment it is queued. Silent, but an attack writes `draggedFromBed`.
   bed: {
     isIn: (_, p) => p.lyingIn !== undefined || p.modifiers.includes("lying_down"),
-    endedBy: (_, { action, def }, stage) => stage !== "doneAtOnce" && def.timed && action.type !== "lie_down" && action.type !== "get_up",
+    endedBy: (_, { action, def }, stage) => stage !== "doneAtOnce" && def.endsLying && action.type !== "lie_down" && action.type !== "get_up",
     end: (_, p) => getUp(p),
     attacked: dragFromBed,
   },

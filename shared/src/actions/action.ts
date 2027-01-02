@@ -133,6 +133,13 @@ export class Action<T extends { type: string }> {
   get endsWatching(): boolean {
     return this.timed || this.terminal;
   }
+  /**
+   * Doing it gets the actor out of bed, from the moment it is queued (owner, 2026-10-18): any timed action but picking
+   * a skill (owner, 2027-01-02).
+   */
+  get endsLying(): boolean {
+    return this.timed;
+  }
   /** Kept in the actor's action history (history.ts), which Interrogate and Chitchat reveal. False for the few eMush leaves out, and for moving. */
   recorded: boolean = true;
   /**

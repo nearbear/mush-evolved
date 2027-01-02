@@ -180,6 +180,8 @@ export interface ActionDef<A extends Action> {
   readonly timed: boolean;
   /** Whether doing it ends the actor's watching through a camera (`Action.endsWatching`). */
   readonly endsWatching: boolean;
+  /** Whether doing it gets the actor out of bed (`Action.endsLying`). */
+  readonly endsLying: boolean;
   /** Whether only a Mush does it (`Action.mushOnly`). */
   readonly mushOnly: boolean;
   /** Whether it goes in the actor's action history (history.ts). */
