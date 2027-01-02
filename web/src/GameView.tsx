@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { type AckedClientMessage, CHEAT_ROOM, GRAVEYARD_CHANNEL, needsLaunchChoice, doorId, doorOtherRoom, isLostPlace, isSpacePlace, knownBrokenDoors, legalIn, type Action, type BotPause, type ChannelId, type CharacterId, type Cheat, type GameClientMessage, type KubeOpId, type MinigameType, type PlayerId, type PlayerView, type PostGameView, type PrivateChannelId, type RoleCheat, type RoomId, type SharedPlanetId, type ShipNamingPicks, type Target } from "@mush2/shared";
 import { useTranslation } from "react-i18next";
-import { Hint } from "./hud/IconButton.tsx";
 import { DOUBLE_PRESS_MS } from "./hud/DoublePress.tsx";
 import { BottomNav, type MobilePanel } from "./hud/BottomNav.tsx";
 import { ComaNotice } from "./hud/ComaNotice.tsx";
@@ -17,7 +16,7 @@ import { stepZoom, ZoomControls } from "./hud/ZoomControls.tsx";
 import { NotesOverlay } from "./hud/NotesOverlay.tsx";
 import { hasTrackers, TrackersOverlay } from "./hud/TrackersOverlay.tsx";
 import { loadTrackerTab, OpenTrackerContext, saveTrackerTab, type TrackedFeature } from "./hud/trackers.ts";
-import { ShipOverlay } from "./hud/ShipOverlay.tsx";
+import { AlertBar, ShipCounters } from "./hud/ShipResources.tsx";
 import { Announcer } from "./hud/Announcer.tsx";
 import { ITrackie } from "./hud/ITrackie.tsx";
 import { MentionsProvider } from "./hud/mentionsContext.tsx";
@@ -32,7 +31,9 @@ import { Acknowledgements } from "./hud/Acknowledgements.tsx";
 import { DismantleDialog, type Dismantle } from "./hud/DismantleDialog.tsx";
 import { LandingWarningDialog } from "./hud/LandingWarningDialog.tsx";
 import { LaunchDialog } from "./hud/LaunchDialog.tsx";
+import { RoomBand } from "./hud/RoomBand.tsx";
 import { SelfHud } from "./hud/SelfHud.tsx";
+import { useCompactRoom } from "./hud/useCompactRoom.ts";
 import { type ReplayHud, ReplayHudProvider } from "./hud/replayHud.tsx";
 import { TipCard } from "./hud/TipCard.tsx";
 import { useKeyboardOverRoom } from "./hud/useKeyboardOverRoom.ts";
@@ -41,10 +42,9 @@ import { useRoomFocus } from "./hud/useRoomFocus.ts";
 import { useBackButton } from "./hud/backButton.ts";
 import { TopBar } from "./hud/TopBar.tsx";
 import { PlayerSummary } from "./hud/PlayerSummary.tsx";
-import { BotsPausedTag } from "./hud/BotsPausedTag.tsx";
 import { ServerClockContext, serverTime, type ServerClock } from "./hud/serverClock.ts";
 import type { ScenePoint } from "./iso/scene.ts";
-import { CAMERA_ICON, FIRE_ICON, orbitImage, skillIcon } from "./art/assets.ts";
+import { orbitImage } from "./art/assets.ts";
 import { RoomView } from "./iso/RoomView.tsx";
 import { type DoorMove, recentDoorMoves } from "./iso/doorMoves.ts";
 import { useCheatRoom, useShipLayout } from "./iso/shipLayout.ts";
@@ -57,7 +57,7 @@ import { popsUp, useLogPopups } from "./logPopups.ts";
 import { useSpeechBubbles } from "./scene/useSpeechBubbles.ts";
 import { WakeUpAnnouncement } from "./WakeUp.tsx";
 import { useNames } from "./i18n/names.ts";
-import { MapOverlay, Minimap, type MapData } from "./scene/Minimap.tsx";
+import { MapOverlay, Minimap, MinimapColumn, type MapData } from "./scene/Minimap.tsx";
 import { reportedBrokenEquipment } from "./scene/plan.ts";
 import { useMobile } from "./useMobile.ts";
 import { SpaceBackdrop } from "./SpaceBackdrop.tsx";
@@ -225,6 +225,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   // Phone layout only: which panel is on screen, and a door tapped in the room.
   const mobile = useMobile();
   const mainRef = useRef<HTMLElement>(null);
+  const roomViewRef = useRef<HTMLDivElement>(null);
   useKeyboardOverRoom(mainRef, mobile);
   /** Desktop: the fixed layer the star field fills the screen from (SpaceBackdrop.tsx); null on phones. */
   const [backdrop, setBackdrop] = useState<HTMLDivElement | null>(null);
@@ -461,11 +462,21 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   };
   // Which room view overlay is open (inventory, notes or the minimap), and Escape's back-out order (#582).
   const { focus, setFocus, closeFocused, openChange, holdEscape } = useRoomFocus({ active: hasSelection, back: () => setSelected(null) }, { active: pan !== null, back: () => setPan(null) });
+  const mapOpen = focus === "map";
+  /** A phone's room view is too narrow for the full ID card: beside the minimap (`narrow`), or as things are now (`smallCard`). */
+  const { narrow, smallCard } = useCompactRoom(roomViewRef, mobile, mapOpen, !observer && you.alive);
   /** Switches phone tabs, closing the room view's overlay in the same update, so no render shows it on the new tab. */
   const showPanel = (next: MobilePanel) => {
     setPanel(next);
     setFocus("none");
   };
+  // Taking off in a patrol ship or boarding the Icarus shows it, whichever tab the action was on and whatever was open.
+  const aboardCraft = inCockpit || inIcarus;
+  const [wasAboardCraft, setWasAboardCraft] = useState(aboardCraft);
+  if (wasAboardCraft !== aboardCraft) {
+    setWasAboardCraft(aboardCraft);
+    if (aboardCraft) showPanel("room");
+  }
   const openPostGame = () => {
     setPostGameOpen(true);
     showPanel("room");
@@ -612,8 +623,6 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   });
   const teleportStable = useStable((room: RoomId) => kubeStable("teleport", room));
   const openInspectPanel = useCallback(() => showPanelStable("inspect"), [showPanelStable]);
-  const pausedTag = useMemo(() => (botsPaused ? <BotsPausedTag pause={botsPaused} /> : null), [botsPaused]);
-
   const mapData: MapData = {
     here: you.room,
     youId: observer ? undefined : you.id,
@@ -624,6 +633,8 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     burningRooms: view.burningRooms,
     brokenDoors: mapBrokenDoors,
     brokenEquipment,
+    // The full map, where the phone is narrow. The minimap stands on end on every phone.
+    vertical: narrow,
   };
 
   // Lying in bed closes it: no terminal can be used from a bed (owner, 2026-12-02).
@@ -634,6 +645,18 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
   /** At a turret: it takes over the room view (TurretCockpit.tsx) instead of opening a window. */
   const turret = terminal?.type === "TURRET_COMMAND" && view.hunters.turrets ? terminal : null;
 
+  /** Phones: the ship's resources, beside the minimap and the full map (a desktop's are in the top bar). */
+  const shipCounters = useMemo(
+    () => (mobile && view.ship ? <ShipCounters ship={view.ship} hunters={view.hunters} alerts={view.alerts} /> : null),
+    [mobile, view.ship, view.hunters, view.alerts],
+  );
+  /** Your ID card and your ship and faction show. */
+  const showsYou = !observer && you.alive;
+  /** Terrence's wheelchair: a roommate has waited long enough that leaving is free (only the wheelchair zeroes mpPerMove). */
+  const freeMove = !selfless && you.alive && view.movement.mpPerMove === 0;
+  /** The bottom panel's outline: red on fire, Mush pink on a spore trap or Fairy Ring, else human-skill blue while leaving is free. */
+  const panelState = !inRoom ? "" : seen.roomOnFire ? " alert" : seen.roomTrapped || seen.roomFairyRing ? " trapped" : freeMove ? " helped" : "";
+
   // The phone's back button (#847): one level up on the panel on screen, never something that isn't showing. With nothing left to
   // back out of on Inspect or the iTrackie, it goes to the Room tab.
   const deselect = hasSelection && (observer || !sameTarget(target, { kind: "player", id: you.id })) ? () => setSelected(null) : null;
@@ -641,8 +664,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
     focus === "inventory" ? observer || you.alive
     : focus === "map" ? !inExpeditionScreen
     : focus === "notes" ? !observer
-    : focus === "trackers" ? trackable
-    : focus === "ship";
+    : focus === "trackers" && trackable;
   /** The scene (or the Icarus panel) shows the selection; a cockpit, a turret, being lost and death don't. */
   const selectionShown = observer || (you.alive && !inCockpit && !turret && !isLost && !inSpace);
   const reportBackStep = useBackButton(mobile && !comatose ? panel : null, {
@@ -746,7 +768,7 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
         </OpenTrackerContext.Provider>
           }
         >
-          <div className="room-view">
+          <div className="room-view" ref={roomViewRef}>
             {!observer && !you.alive ? (
               <DeathNotice view={view} watchId={readOnly || postGame === null ? undefined : replayId} />
             ) : !observer && view.patrolShip && inCockpit ? (
@@ -819,17 +841,10 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
                 quiet={readOnly}
               />
             )}
-            {mobile && <ShipOverlay view={view} observer={observer} open={focus === "ship"} onOpenChange={openChange.ship} />}
-            {/* Not in the Icarus or while lost (owner, 2026-11-20, 2026-11-21): its panel takes the whole room view. */}
-            {!observer && !mobile && you.alive && !inExpeditionScreen && <SelfHud view={view} onInspect={inspectSelfStable} />}
-            {/* Phones: your ID card over the room view's top-left corner (not in the Icarus or while lost, whose panel takes the whole room view). */}
-            {!observer && mobile && you.alive && !inExpeditionScreen && (
-              <div className="room-top-left">
-                <PlayerSummary
-                  view={view}
-                  tags={pausedTag}
-                  onInspect={inspectSelfMobileStable}
-                />
+            {/* Phones: the alerts left of the corner buttons, in their row (a desktop's are in the top bar). */}
+            {mobile && view.ship && !inExpeditionScreen && (
+              <div className="room-alerts">
+                <AlertBar ship={view.ship} hunters={view.hunters} alerts={view.alerts} solLinked={view.comms.linked} lost={view.lost} />
               </div>
             )}
             {/* A terminal's window draws the card itself, over it (TerminalDialog). */}
@@ -851,59 +866,14 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
             {!observer && <NotesOverlay open={focus === "notes"} onOpenChange={openChange.notes} holdEscape={holdEscape} />}
             {/* Exactly while global chat is readable, the dead and replays included (#673). */}
             <TrackersOverlay view={view} open={focus === "trackers" && trackable} onOpenChange={openChange.trackers} tab={trackerTab} onTab={pickTrackerTab} planet={trackerPlanet} onOpenPlanet={openPlanetThread} />
-            {/* Bottom-left: one card (amber, red on fire, Mush pink on a spore trap or Fairy Ring, else human-skill blue while Terrence's
-                wheelchair move is free: only the wheelchair zeroes mpPerMove) holding your room's name with the minimap under it.
-                Not in the Icarus or while lost (owner, 2026-11-20, 2026-11-21): its panel takes the whole room view. */}
-            {!inExpeditionScreen && (
-              <div className={`room-corner${inRoom && seen.roomOnFire ? " alert" : inRoom && (seen.roomTrapped || seen.roomFairyRing) ? " trapped" : inRoom && !selfless && you.alive && view.movement.mpPerMove === 0 ? " helped" : ""}`}>
-                {inRoom && (
-                  <div className="room-title">
-                    <div className="room-icons" role="status">
-                      {camera && (
-                        <Hint label={t(($) => $.cameraWatch.through)}>
-                          <img src={CAMERA_ICON} alt={t(($) => $.cameraWatch.through)} />
-                        </Hint>
-                      )}
-                      {seen.roomOnFire && (
-                        <Hint label={t(($) => $.roomList.onFire)}>
-                          <img src={FIRE_ICON} alt={t(($) => $.roomList.onFire)} />
-                        </Hint>
-                      )}
-                      {seen.roomTrapped && (
-                        <Hint label={t(($) => $.roomList.trapped)}>
-                          <img src={skillIcon("trapper")} alt={t(($) => $.roomList.trapped)} />
-                        </Hint>
-                      )}
-                      {seen.roomFairyRing && (
-                        <Hint label={t(($) => $.roomList.fairyRing)}>
-                          <img src={skillIcon("mycellium_spirit")} alt={t(($) => $.roomList.fairyRing)} />
-                        </Hint>
-                      )}
-                      {!selfless && you.alive && view.movement.mpPerMove === 0 && (
-                        <Hint label={t(($) => $.roomList.freeMove)}>
-                          <img src={skillIcon("disabled")} alt={t(($) => $.roomList.freeMove)} />
-                        </Hint>
-                      )}
-                      {seen.roomCeasefire !== null && (
-                        <Hint label={t(($) => $.roomList.ceasefire, { count: seen.roomCeasefire })}>
-                          <img src={skillIcon("diplomacy")} alt={t(($) => $.roomList.ceasefire, { count: seen.roomCeasefire })} />
-                        </Hint>
-                      )}
-                    </div>
-                    <h2 id={roomTitleId}>{names.room(seenRoom)}</h2>
-                  </div>
-                )}
-                <Minimap {...mapData} open={focus === "map"} onOpenChange={openChange.map} />
-              </div>
-            )}
             {!inExpeditionScreen && (
               <MapOverlay
                 {...mapData}
-                vertical={mobile}
                 open={focus === "map"}
                 onOpenChange={openChange.map}
                 onTeleport={!observer && kube && you.cheats.includes("infiniteMp") ? teleportStable : undefined}
                 onWatchRoom={onWatchRoom}
+                counters={shipCounters}
               />
             )}
             {endShown ? (
@@ -926,6 +896,32 @@ export function GameView({ view: given, send, refusedWalk, onLeave, waking = fal
               </div>
             ) : null}
           </div>
+          {/* The bottom panel, one card under the room view, which fills what it leaves: the band over your ID card (on a phone the small
+              one, where the full one leaves no space for the map, useCompactRoom), and the minimap in a column of its own. Its outline is
+              amber, or the colour of what is going on in the room (panelState). Not in the Icarus or while lost (owner, 2026-11-20,
+              2026-11-21), nor under the end screen: those take its place too. */}
+          {!inExpeditionScreen && !endShown && (
+            <div className={`bottom-panel${panelState}`}>
+              <div className="bottom-panel-main">
+                <RoomBand
+                  view={view}
+                  seen={seen}
+                  you={showsYou}
+                  inRoom={inRoom}
+                  onCamera={camera !== null}
+                  freeMove={freeMove}
+                  titleId={roomTitleId}
+                />
+                {showsYou && !smallCard && <SelfHud view={view} onInspect={mobile ? inspectSelfMobileStable : inspectSelfStable} />}
+                {showsYou && smallCard && <PlayerSummary view={view} onInspect={inspectSelfMobileStable} />}
+              </div>
+              {/* The full map replaces it; hidden, not gone, so it can take focus back. */}
+              <MinimapColumn hidden={showsYou && mapOpen} vertical={mobile}>
+                <Minimap {...mapData} vertical={mobile} open={mapOpen} onOpenChange={openChange.map} />
+                {shipCounters}
+              </MinimapColumn>
+            </div>
+          )}
         </ThreePanel>
       )}
 

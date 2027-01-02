@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
-import { ITRACKIE_ITEM, scheduleMinigame, viewFor } from "@mush2/shared";
+import { ITRACKIE_ITEM, type PlayerView, scheduleMinigame, viewFor } from "@mush2/shared";
 
 vi.hoisted(() => {
   window.matchMedia = (query: string) =>
@@ -18,9 +18,9 @@ vi.hoisted(() => {
 import i18n, { loadGameLocale } from "../../src/i18n/index.ts";
 await loadGameLocale();
 import { CommsCenter } from "../../src/hud/CommsCenter.tsx";
-import { CrewBar, crewProps } from "../../src/hud/CrewBar.tsx";
+import { crewProps } from "../../src/hud/CrewBar.tsx";
 import { canOpenMinigameOn, MinigameButton } from "../../src/hud/MinigamePanel.tsx";
-import { SelfHud } from "../../src/hud/SelfHud.tsx";
+import { RoomBand } from "../../src/hud/RoomBand.tsx";
 import { sampleState } from "../../src/designKit/sampleView.ts";
 
 afterEach(cleanup);
@@ -331,39 +331,21 @@ describe("MinigameButton (#742)", () => {
     expect(screen.queryByRole("button", { name: /Rank 1/i })).toBeNull();
   });
 
-  it("replaces Daedalus with the winning ship name in SelfHud and CrewBar (#744)", () => {
-    const s = sampleState();
-    const { unmount } = render(
-      <I18nextProvider i18n={i18n}>
-        <SelfHud view={viewFor(s, "p0")} onInspect={() => {}} />
-      </I18nextProvider>,
-    );
-    expect(screen.getByText(/Daedalus ·/)).toBeTruthy();
-    unmount();
+  const band = (view: PlayerView) => (
+    <I18nextProvider i18n={i18n}>
+      <RoomBand view={view} seen={view} you inRoom onCamera={false} freeMove={false} titleId="room" />
+    </I18nextProvider>
+  );
+  const shipName = () => document.querySelector(".ship-name")!.textContent;
 
+  it("replaces Daedalus with the winning ship name in the band and the crew bar (#744)", () => {
+    const s = sampleState();
+    const { rerender } = render(band(viewFor(s, "p0")));
+    expect(shipName()).toBe("Daedalus");
     s.shipName = "Starlight";
     const view = viewFor(s, "p0");
-    render(
-      <I18nextProvider i18n={i18n}>
-        <SelfHud view={view} onInspect={() => {}} />
-        <CrewBar {...crewProps(view)} />
-      </I18nextProvider>,
-    );
-    expect(screen.getByText(/Starlight ·/)).toBeTruthy();
+    rerender(band(view));
+    expect(shipName()).toBe("Starlight");
     expect(crewProps(view).shipName).toBe("Starlight");
-  });
-
-  it("updates the ID card when only the ship name changes (SelfHud is memoized)", () => {
-    const s = sampleState();
-    const before = viewFor(s, "p0");
-    const onInspect = () => {};
-    const card = (view: typeof before) => (
-      <I18nextProvider i18n={i18n}>
-        <SelfHud view={view} onInspect={onInspect} />
-      </I18nextProvider>
-    );
-    const { rerender } = render(card(before));
-    rerender(card({ ...before, shipName: "Starlight" }));
-    expect(screen.getByText(/Starlight ·/)).toBeTruthy();
   });
 });

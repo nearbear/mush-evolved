@@ -1,5 +1,5 @@
 // The tracker panel (#673) in a real (headless) browser, on desktop and a 360px phone: the room view's corner row fits
-// its buttons beside the minimap, the trackers button opens the panel and Escape gives focus back, and a feature
+// its buttons over the bottom panel, the trackers button opens the panel and Escape gives focus back, and a feature
 // thread's Open tracker button opens it on that feature's tab. Starts Vite in-process and fakes the account, the
 // matchmaker and the game room, so it needs no dev servers running.
 
@@ -101,17 +101,17 @@ describe("tracker panel (#673)", { timeout: 60_000 }, () => {
       try {
         const toggle = page.locator(".trackers-overlay .inventory-toggle");
         await toggle.waitFor();
-        // The corner row: none of its buttons overlap each other or the minimap's card, and all are on screen.
+        // The corner row: none of its buttons overlap each other or the bottom panel, and all are on screen.
         const boxes = await page.evaluate(() => {
           const box = (el: Element) => {
             const r = el.getBoundingClientRect();
             return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
           };
           const buttons = [...document.querySelectorAll(".room-view .room-overlay .inventory-toggle")].filter((el) => el.getClientRects().length > 0).map(box);
-          const corner = document.querySelector(".room-corner");
+          const corner = document.querySelector(".bottom-panel");
           return { buttons, corner: corner ? box(corner) : null, width: document.documentElement.clientWidth };
         });
-        expect(boxes.buttons.length).toBe(phone ? 4 : 3);
+        expect(boxes.buttons.length).toBe(3);
         const overlap = (a: (typeof boxes.buttons)[number], b: (typeof boxes.buttons)[number]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
         for (const [i, a] of boxes.buttons.entries()) {
           expect(a.left).toBeGreaterThanOrEqual(0);
@@ -126,7 +126,7 @@ describe("tracker panel (#673)", { timeout: 60_000 }, () => {
         await panel.waitFor();
         expect(await toggle.getAttribute("aria-expanded")).toBe("true");
         const tabs = panel.getByRole("tablist", { name: "Tracker tabs" });
-        expect(await tabs.getByRole("tab").count()).toBe(5);
+        expect(await tabs.getByRole("tab").count()).toBe(6);
         await tabs.getByRole("tab", { name: "Botany" }).click();
         expect(await tabs.getByRole("tab", { name: "Botany" }).getAttribute("aria-selected")).toBe("true");
         expect(await page.evaluate(() => localStorage.getItem("mush2.trackerTab"))).toBe("botany");

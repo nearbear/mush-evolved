@@ -9,7 +9,6 @@ import { ItemAttrIcons } from "../hud/ItemAttrIcons.tsx";
 import { InventoryOverlay } from "../hud/InventoryOverlay.tsx";
 import { ZoomControls } from "../hud/ZoomControls.tsx";
 import { PlantStates } from "../hud/PlantStates.tsx";
-import { ShipOverlay } from "../hud/ShipOverlay.tsx";
 import { StatusIcons } from "../hud/StatusIcons.tsx";
 import { TipCard } from "../hud/TipCard.tsx";
 import { TopBar } from "../hud/TopBar.tsx";
@@ -69,35 +68,6 @@ export function TopBarSection() {
       </Figure>
       <Figure caption="Phone strip (strip)">
         <SampleTopBar view={mushView} strip />
-      </Figure>
-    </Section>
-  );
-}
-
-/** The phone's ship card with its own open state (the game's comes from useRoomFocus in GameView). */
-export function KitShipOverlay({ view }: { view: PlayerView }) {
-  const [open, setOpen] = useState(false);
-  return <ShipOverlay view={view} open={open} onOpenChange={setOpen} />;
-}
-
-export function ShipOverlaySection() {
-  return (
-    <Section
-      id="ship-overlay"
-      heading="Ship card (phone)"
-      about={
-        <>
-          <code>hud/ShipOverlay.tsx</code>: on a phone the top bar has no room for the ship&apos;s resources, so a button in
-          the room&apos;s lower right opens them (the same <code>ShipResources</code> as the desktop top bar) in the
-          inventory&apos;s band, with the alerts at the bottom (<code>AlertRow</code>, each with its own popover). The button glows red while the
-          alarm is on. Click it.
-        </>
-      }
-    >
-      <Figure caption="Closed until pressed">
-        <div className="room-view m2k-room m2k-room-tall">
-          <KitShipOverlay view={humanView} />
-        </div>
       </Figure>
     </Section>
   );

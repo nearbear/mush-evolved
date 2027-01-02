@@ -42,7 +42,7 @@ export function TitleSuccession({
   );
 }
 
-/** Desktop top bar: one commander-icon button opening a single popover with every title and its line of succession. */
+/** The top bar: one commander-icon button opening a single popover with every title and its line of succession. */
 export function TitlesChip({
   titles,
   preselection = false,

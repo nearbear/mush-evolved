@@ -1,19 +1,30 @@
-// Who you are and your stats on phones: the ID card over the room view's top-left corner, as the desktop's (SelfHud) is.
-// It is styled after the desktop one: your portrait (tap to inspect yourself), your name, titles and faction (in its colour), and
-// your stats two rows deep: AP over MP, HP over morale (values only; each one's tooltip has its capacity and a pip bar),
-// then your other resources, in a column the card's full height, in as many columns as fit.
+// The small ID card, in the bottom panel on phones where the full one (SelfHud) doesn't fit. A row of your name, glory, titles and
+// other resources (as many as fit, ResourceLine), over your portrait (tap to inspect yourself) beside two rows: HP, hunger and AP, then
+// morale, sanity and MP. Values only: each one's card has its capacity and a pip bar.
 
 import { Popover } from "@base-ui/react/popover";
 import { DEFAULT_CONFIG, characterGivenName, type CharacterId, type GloryCause, type PlayerView, type TitleId } from "@mush2/shared";
 import { RichText } from "../emotes/Emote.tsx";
 import { dynamicKey } from "../i18n/dynamicKey.ts";
 import { useNames } from "../i18n/names.ts";
-import { memo, useRef, type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AP_PIP, HP_ICON, HP_PIP, MORALE_ICON, MORALE_PIP, MP_PIP, TITLE_ICONS, TRIUMPH_ICONS, bustIcon } from "../art/assets.ts";
+import {
+  AP_PIP,
+  AP_SLOT_ICON,
+  HP_ICON,
+  HP_PIP,
+  MORALE_ICON,
+  MORALE_PIP,
+  MP_PIP,
+  MP_SLOT_ICON,
+  TITLE_ICONS,
+  TRIUMPH_ICONS,
+  bustIcon,
+} from "../art/assets.ts";
 import { apColumnHeight } from "./apGauge.ts";
 import { PipBar } from "./PipBar.tsx";
-import { ResourceGrid } from "./ResourceChips.tsx";
+import { HungerChip, ResourceLine, SanityChip } from "./ResourceChips.tsx";
 import { StatInfo, type Stat } from "./StatInfo.tsx";
 import { sameYouExceptSpot } from "./viewCompare.ts";
 
@@ -111,10 +122,10 @@ function SelfPortrait({ view, onInspect }: { view: PlayerView; onInspect: () => 
   );
 }
 
-/** Each stat's pip art, as the desktop HUD draws it. */
-const PIPS: Record<Stat, { pip: string; icon?: string; thin?: boolean }> = {
-  ap: { pip: AP_PIP },
-  mp: { pip: MP_PIP },
+/** Each stat's icon and pip art, as the desktop HUD draws them. */
+const PIPS: Record<Stat, { pip: string; icon: string; thin?: boolean }> = {
+  ap: { pip: AP_PIP, icon: AP_SLOT_ICON },
+  mp: { pip: MP_PIP, icon: MP_SLOT_ICON },
   hp: { pip: HP_PIP, icon: HP_ICON, thin: true },
   morale: { pip: MORALE_PIP, icon: MORALE_ICON, thin: true },
 };
@@ -123,16 +134,18 @@ const PIPS: Record<Stat, { pip: string; icon?: string; thin?: boolean }> = {
  * One stat as a small icon + value chip, for the phone layout where the pip bars take too much room. Its capacity is left
  * to the card tapping it opens (StatInfo, which also names it for screen readers), with the stat's pip bar standing beside it.
  */
-function StatChip({ stat, view, value, max, icon, big = false }: { stat: Stat; view: PlayerView; value: number; max: number; icon: string; big?: boolean }) {
+function StatChip({ stat, view, value, max }: { stat: Stat; view: PlayerView; value: number; max: number }) {
   const { t } = useTranslation();
-  const { pip, icon: barIcon, thin = false } = PIPS[stat];
+  const { pip, icon, thin = false } = PIPS[stat];
   const bar = (
     <PipBar
       label={t(($) => $.stat[stat])}
       value={value}
       max={max}
       pip={pip}
-      {...(barIcon ? { icon: barIcon, bigIcon: true, plainIcon: true } : {})}
+      icon={icon}
+      bigIcon
+      plainIcon
       thin={thin}
       vertical
       height={apColumnHeight(max)}
@@ -141,7 +154,7 @@ function StatChip({ stat, view, value, max, icon, big = false }: { stat: Stat; v
   return (
     <StatInfo stat={stat} view={view} value={value} max={max} bar={bar}>
       <span className="stat-chip">
-        <img className={big ? "big" : undefined} src={icon} alt="" />
+        <img src={icon} alt="" />
         <span>{value}</span>
       </span>
     </StatInfo>
@@ -170,7 +183,7 @@ function HeldTitleIcon({ id }: { id: TitleId }) {
   );
 }
 
-/** The ID card's icon-only row under your name: glory first, then any titles you hold. */
+/** After your name on the ID card, as icons: glory first, then any titles you hold. */
 export function IdBadges({ view }: { view: PlayerView }) {
   const held = view.titles.filter((title) => title.holder === view.you.character);
   if (view.you.glory === null && held.length === 0) return null;
@@ -184,36 +197,30 @@ export function IdBadges({ view }: { view: PlayerView }) {
   );
 }
 
-/** `tags` (AI paused) go under your name, faction, glory and titles. `onInspect` opens the Inspect panel on you. */
-export const PlayerSummary = memo(function PlayerSummary({ view, tags, onInspect }: { view: PlayerView; tags: ReactNode; onInspect: () => void }) {
-  const { t } = useTranslation();
+/** Your faction is in the band above (RoomBand). `onInspect` opens the Inspect panel on you. */
+export const PlayerSummary = memo(function PlayerSummary({ view, onInspect }: { view: PlayerView; onInspect: () => void }) {
   const { you } = view;
-  const statsRef = useRef<HTMLDivElement>(null);
   return (
     <div className={`nameplate ${you.role}`}>
-      <SelfPortrait view={view} onInspect={onInspect} />
-      <div className="who">
+      <div className="id-head">
         <strong className="id-value id-name">{characterGivenName(you.character)}</strong>
-        <FactionInfo view={view} className="nameplate-faction">
-          {t(($) => $.faction[factionOf(view)].name)}
-        </FactionInfo>
         <IdBadges view={view} />
-        {tags && <span className="nameplate-tags">{tags}</span>}
+        <ResourceLine view={view} />
       </div>
-      {/* Two rows, filled a column at a time: AP over MP, HP over morale, then the resources. */}
-      <div className="stat-chips" ref={statsRef}>
-        <StatChip stat="ap" view={view} value={you.ap} max={view.maxAp} icon={AP_PIP} />
-        <StatChip stat="mp" view={view} value={you.mp} max={view.maxMp} icon={MP_PIP} />
-        <StatChip stat="hp" view={view} value={you.hp} max={view.maxHp} icon={HP_ICON} big />
-        <StatChip stat="morale" view={view} value={you.morale} max={view.maxMorale} icon={MORALE_ICON} big />
-        <ResourceGrid view={view} gridRef={statsRef} />
+      <div className="nameplate-stats">
+        <SelfPortrait view={view} onInspect={onInspect} />
+        <StatChip stat="hp" view={view} value={you.hp} max={view.maxHp} />
+        <HungerChip view={view} />
+        <StatChip stat="ap" view={view} value={you.ap} max={view.maxAp} />
+        <StatChip stat="morale" view={view} value={you.morale} max={view.maxMorale} />
+        <SanityChip view={view} />
+        <StatChip stat="mp" view={view} value={you.mp} max={view.maxMp} />
       </div>
     </div>
   );
 }, (a, b) => {
   const [v, w] = [a.view, b.view];
   return (
-    a.tags === b.tags &&
     a.onInspect === b.onInspect &&
     sameYouExceptSpot(v.you, w.you) &&
     v.maxHp === w.maxHp &&

@@ -1,7 +1,7 @@
 /*
  * The shared chamfered card (UI coherence step 3): square corners, bevelled where --cut-* says, a 1px rim and a drop
  * shadow that follows the bevels. On it: the nameplate and AP/MP (self-hud.css), and on the game screen the panels
- * (inspect, the inventory popup), the top bar and the location plate; and the iTrackie (itrackie.css). The pale card inside the
+ * (inspect, the inventory popup), the top bar and the bottom panel; and the iTrackie (itrackie.css). The pale card inside the
  * iTrackie (.cut-card) has its bottom corners cut parallel to it.
  *
  * clip-path would cut a border and a box-shadow off at the bevels, so the card is drawn in two clipped layers: ::before
@@ -10,7 +10,7 @@
  * must be positioned.
  */
 /* Defaults at zero specificity, so each card's own --cut-* wins wherever it is declared. */
-:where(.hud-card, main.game :is(.panel, .top-bar), main.game .room-corner) {
+:where(.hud-card, main.game :is(.panel, .top-bar), main.game .bottom-panel) {
   --cut-tl: 0px;
   --cut-tr: 0px;
   --cut-br: 0px;
@@ -19,7 +19,7 @@
 }
 .hud-card,
 main.game :is(.panel, .top-bar),
-main.game .room-corner {
+main.game .bottom-panel {
   isolation: isolate;
   background: none;
   border: 0;
@@ -30,8 +30,8 @@ main.game .room-corner {
 }
 .hud-card::before,
 .hud-card::after,
-main.game :is(.panel, .top-bar, .room-corner)::before,
-main.game :is(.panel, .top-bar, .room-corner)::after {
+main.game :is(.panel, .top-bar, .bottom-panel)::before,
+main.game :is(.panel, .top-bar, .bottom-panel)::after {
   content: "";
   display: block;
   position: absolute;
@@ -53,12 +53,12 @@ main.game :is(.panel, .top-bar, .room-corner)::after {
   );
 }
 .hud-card::before,
-main.game :is(.panel, .top-bar, .room-corner)::before {
+main.game :is(.panel, .top-bar, .bottom-panel)::before {
   inset: 0;
   background: linear-gradient(90deg, var(--faction, var(--card-rim)) var(--stripe, 1px), var(--card-rim) 0);
 }
 .hud-card::after,
-main.game :is(.panel, .top-bar, .room-corner)::after {
+main.game :is(.panel, .top-bar, .bottom-panel)::after {
   inset: 1px 1px 1px var(--stripe, 1px);
   --k: 0.4px; /* keeps the rim about 1px thick across the bevels */
   background: var(--card-fill, var(--panel-fill)); /* the ID card is light stock (self-hud.css) */
@@ -86,48 +86,51 @@ main.game .top-bar {
   --cut-bl: 10px;
 }
 /*
- * The amber-outline variant, for labels (the location plate: your room's name and the minimap, iso.css; and the top bar's
- * day and cycle, .hud-card.amber in top-bar.css): the rim is the outline's gold line, and four 1px offset
+ * The amber-outline variant, for the bottom panel (the band, your ID card and the minimap, self-hud.css)
+ * and the top bar's label (the day and cycle, .hud-card.amber in top-bar.css): the rim is the outline's gold line, and four 1px offset
  * shadows add its dark outer line along the bevel too. The dark inner line is the fill itself.
  */
-main.game .room-corner,
+main.game .bottom-panel,
 .hud-card.amber {
   --card-rim: var(--gold-mid);
   --cut-tl: 6px;
   --cut-bl: 6px;
 }
-/* The location plate sits in the room view's bottom-left corner, so its bevels face the room: the right-hand corners. */
-main.game .room-corner {
+/* The bottom panel is square: its map fills it to the corners. Its fill is the gold line between its parts (self-hud.css). */
+main.game .bottom-panel {
   --cut-tl: 0px;
   --cut-bl: 0px;
-  --cut-tr: 6px;
-  --cut-br: 6px;
+  --card-fill: var(--gold-mid);
 }
-main.game .room-corner,
+main.game .bottom-panel::after {
+  inset: var(--line);
+}
+main.game .bottom-panel,
 .hud-card.amber {
-  filter: drop-shadow(1px 0 0 var(--gold-edge)) drop-shadow(-1px 0 0 var(--gold-edge)) drop-shadow(0 1px 0 var(--gold-edge))
-    drop-shadow(0 -1px 0 var(--gold-edge)) drop-shadow(0 1px 3px var(--panel-shadow));
+  --l: var(--line, 1px); /* the bottom panel's follows the UI scale (self-hud.css) */
+  filter: drop-shadow(var(--l) 0 0 var(--gold-edge)) drop-shadow(calc(-1 * var(--l)) 0 0 var(--gold-edge))
+    drop-shadow(0 var(--l) 0 var(--gold-edge)) drop-shadow(0 calc(-1 * var(--l)) 0 var(--gold-edge)) drop-shadow(0 1px 3px var(--panel-shadow));
 }
 /* A hazard in your room (fire): the outline turns the alert colour, with the screen's one resting glow. */
-main.game .room-corner.alert {
+main.game .bottom-panel.alert {
   --card-rim: var(--danger);
   filter: drop-shadow(0 0 1px var(--danger)) drop-shadow(0 0 4px var(--danger)) drop-shadow(0 1px 3px var(--panel-shadow));
 }
 /* A spore trap or Fairy Ring in your room (living Mush only; the icon tells which): the outline turns the Mush colour with the same resting glow. */
-main.game .room-corner.trapped {
+main.game .bottom-panel.trapped {
   --card-rim: var(--mush);
   filter: drop-shadow(0 0 1px var(--mush)) drop-shadow(0 0 4px var(--mush)) drop-shadow(0 1px 3px var(--panel-shadow));
 }
 /* Terrence's wheelchair: a roommate has waited long enough that leaving is free. The same resting glow in human-skill blue;
    fire and the Mush glow take precedence (GameView.tsx picks one class). */
-main.game .room-corner.helped {
+main.game .bottom-panel.helped {
   --card-rim: var(--human-skill);
   filter: drop-shadow(0 0 1px var(--human-skill)) drop-shadow(0 0 4px var(--human-skill)) drop-shadow(0 1px 3px var(--panel-shadow));
 }
 /* Phones: no cut corners at all (the owner's call: bevels don't read well that small). The cards keep their rim and
    fill, square. The iTrackie's own --cut goes too, so the pale card inside it and its tab outline are square as well. */
 @media (max-width: 1023px) {
-  main.game :is(.hud-card, .panel, .top-bar, .room-corner, .itrackie) {
+  main.game :is(.hud-card, .panel, .top-bar, .bottom-panel, .itrackie) {
     --cut-tl: 0px;
     --cut-tr: 0px;
     --cut-br: 0px;

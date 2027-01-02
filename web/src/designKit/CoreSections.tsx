@@ -155,7 +155,7 @@ export function SelfHudSection() {
         <figure>
           <div className="room-view m2k-room">
             <div className="room-top-left">
-              <PlayerSummary view={mushView} tags={null} onInspect={noop} />
+              <PlayerSummary view={mushView} onInspect={noop} />
             </div>
           </div>
           <figcaption>Phone ID card (PlayerSummary), Mush: meant for phone widths</figcaption>

@@ -41,7 +41,6 @@ import { LaunchDialog } from "./LaunchDialog.tsx";
 import { NotesOverlay } from "./NotesOverlay.tsx";
 import { RoomList } from "./RoomList.tsx";
 import { SelfHud } from "./SelfHud.tsx";
-import { ShipOverlay } from "./ShipOverlay.tsx";
 import { TerminalDialog } from "./TerminalDialog.tsx";
 import { Thread } from "./Thread.tsx";
 import { TipCard } from "./TipCard.tsx";
@@ -186,7 +185,6 @@ describe("HUD components skip re-renders on room-only updates (#785)", () => {
         <InventoryOverlay view={view} selected={target} onAction={noopVoid} onSelect={noopVoid} open={false} onOpenChange={noopVoid} />
         <TrackersOverlay view={view} open={false} onOpenChange={noopVoid} tab="research" onTab={noopVoid} />
         <NotesOverlay open={false} onOpenChange={noopVoid} holdEscape={holdEscape} />
-        <ShipOverlay view={view} open={false} onOpenChange={noopVoid} />
         <TipCard view={view} />
         <ZoomControls zoom={1} onZoom={noopVoid} />
         <BottomNav panel="room" onChange={noopVoid} view={view} />

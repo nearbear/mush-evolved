@@ -1,9 +1,9 @@
-/* The tip card (#351): centred above the room view's bottom row (the queue, the inventory button), above the minimap (2)
-   and under the inventory popup (3, later in DOM), which may cover it. Same panel look as the room's other cards. */
+/* The tip card (#351): centred at the room view's foot,
+   under the inventory popup (3, later in DOM), which may cover it. Same panel look as the room's other cards. */
 .tip-card {
   position: absolute;
   left: 50%;
-  bottom: calc(1rem + var(--hud-card) + var(--foot-row, 0px));
+  bottom: calc(1rem + var(--foot-row, 0px));
   transform: translateX(-50%);
   z-index: 3;
   box-sizing: border-box;

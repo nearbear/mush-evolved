@@ -1,4 +1,4 @@
-// Your hunger countdown's card (the first of your other resources, ResourceChips.tsx, on both layouts) says where your
+// Your hunger countdown's card (its chip is beside HP on both layouts, ResourceChips.tsx) says where your
 // stomach stands, how many cycles it has been empty (from `satietyZeroSince`, already in your own view, for Mush too), how
 // long a human has until Hungry (or that Mush don't suffer from starvation), plus full belly and hungry when you have them.
 // Under it, the caption: what an empty stomach does, how to fill it, and where the food is. Satiety itself shows as one

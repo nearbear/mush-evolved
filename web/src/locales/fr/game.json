@@ -409,11 +409,7 @@
     }
   },
   "idCard": {
-    "defaultShip": "Daedalus",
-    "band": {
-      "human": "{{ship}} · Humain",
-      "mush": "{{ship}} · Mush"
-    }
+    "defaultShip": "Daedalus"
   },
   "glory": {
     "label": "Triomphe",

@@ -95,68 +95,33 @@
   zoom: var(--ui-art-1);
   image-rendering: pixelated;
 }
-/*
- * Over the room view's top-left corner: your ID card (UI coherence step 7), with half-size stat bars under the band (see
- * .id-card). The card is light card stock, like the iTrackie: light surfaces are your own things, dark ones the ship. The scene around it stays usable.
- */
-.room-view {
-  --hud-card: 3.5rem; /* the bottom row's height (the inventory button, the minimap's location plate), which the tip card clears (tips.css) */
-}
 .self-hud-top {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  z-index: 2; /* under the inventory popup (3), which sits below it */
-  max-width: calc(100% - 1rem);
+  display: flex;
+  background: var(--terminal-bg); /* the card's stock runs on to the minimap */
 }
 /*
- * The card: one cut corner (top right) like a keycard. The fill (card.css's --card-fill) is the faction band over the
- * iTrackie's pale stock. Under the band, three sections split by the clock's dividers: identity top left (the portrait,
- * the button that opens you in Inspect, and fields), action top right (AP, MP and the resources), health across the bottom
- * (HP and morale).
+ * The full ID card (SelfHud), on light card stock like the iTrackie: light surfaces are your own things, dark ones the ship. One row of
+ * columns, each centred on its own: who you are (your name, glory and titles over your portrait, the button that opens you in Inspect, and
+ * HP and morale with hunger and sanity), then, past one of the clock's dividers, your other resources over AP and MP.
  */
 .id-card {
-  --band: 0.9375rem;
   --id-faction: var(--human);
-  --cut-tr: 12px;
-  --card-rim: var(--gold-edge);
-  --card-fill: linear-gradient(var(--id-faction) 0 var(--band), var(--terminal-bg) 0);
   --text: #171b5c;
   --muted: #4a5a8f;
-  position: relative;
-  flex: none;
+  --id-rows: repeat(3, minmax(1.25rem, auto)); /* the same in both columns, so their rows line up */
+  flex: 1 0 auto; /* the spare space goes to your other resources (.id-points) */
   box-sizing: border-box;
-  min-width: 10.5rem;
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: calc(var(--band) + 1px) auto auto; /* as tall as its content, no taller */
-  grid-template-areas:
-    "band band"
-    "open points"
-    "vitals vitals";
-  justify-content: start;
-  align-items: start;
-  column-gap: var(--space-3);
-  row-gap: var(--space-2);
-  padding: 0 var(--space-2) var(--space-2);
+  width: max-content; /* never squeezed: on a phone useCompactRoom swaps in the small card when this doesn't fit */
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 4px var(--space-2);
+  overflow: clip; /* the divider runs past both edges, however tall the row makes the card */
+  background: var(--terminal-bg);
   color: var(--text);
-  /*
-   * The edge matches the dividers: the dark rim is the inner line, then a gold line and a dark one outside it, each 1px,
-   * drawn by chained drop-shadows so they follow the cut corner (as card.css's amber variant does). The level divider's
-   * gold meets the ring's.
-   */
-  filter: drop-shadow(1px 0 0 var(--gold-mid)) drop-shadow(-1px 0 0 var(--gold-mid)) drop-shadow(0 1px 0 var(--gold-mid))
-    drop-shadow(0 -1px 0 var(--gold-mid)) drop-shadow(1px 0 0 var(--gold-edge)) drop-shadow(-1px 0 0 var(--gold-edge))
-    drop-shadow(0 1px 0 var(--gold-edge)) drop-shadow(0 -1px 0 var(--gold-edge)) drop-shadow(0 1px 3px var(--panel-shadow));
 }
 .id-card.mush {
   --id-faction: var(--mush);
-}
-.id-identity {
-  grid-area: open;
-  display: flex;
-  align-items: start;
-  gap: var(--space-2);
 }
 /* Not a plain button, so it drops the button art; the card behind it is the look. */
 .id-card .id-open {
@@ -174,49 +139,43 @@
   text-align: left;
   text-shadow: none;
 }
-/* Tiny tracked caps across the band, in the outline's dark ink. */
-.id-band {
-  grid-area: band;
-  align-self: center;
-  padding-top: 1px;
-  padding-right: var(--space-3); /* clear of the cut corner */
-  overflow: hidden;
-  color: var(--gold-edge);
-  font-size: 0.5625rem;
-  font-weight: bold;
-  line-height: 1;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  cursor: help;
-}
 /*
- * The band's lower edge: a divider like the others, from rim to rim, its gold meeting the card's amber ring. It is
- * placed on the card (the band itself clips its overflow), its top dark line over the band's last row. The upright
- * divider runs up into it.
+ * The band over your ID card in the bottom panel (RoomBand), in your faction's colour: your faction, then the ship's and the room's names at the right
+ * (.room-title, iso.css), in one text style. In the outline's dark ink; an observer's has no faction and is the map's dark sky.
  */
-.id-band::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--band) - 1px);
-  height: 3px;
-  pointer-events: none;
-  background:
-    linear-gradient(var(--gold-mid), var(--gold-mid)) center / 100% 1px no-repeat,
-    linear-gradient(var(--gold-edge), var(--gold-edge)) center / 100% 3px no-repeat;
+.room-band {
+  box-sizing: border-box;
+  contain: inline-size; /* as wide as the card under it, never wider for a long name */
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.125rem;
+  padding: 1px var(--space-2);
+  background: #09092d;
+  color: #fff;
 }
-.id-card .id-band::after {
-  top: var(--band); /* the card's fill starts 1px down, inside its rim */
+.room-band.human {
+  background: var(--human);
+  color: var(--gold-edge);
+}
+.room-band.mush {
+  background: var(--mush);
+  color: var(--gold-edge);
+}
+.id-band {
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: bold;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: help;
 }
 .id-portrait {
   position: relative;
   align-self: start;
   box-sizing: border-box;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.625rem;
+  height: 2.625rem;
   display: grid;
   place-items: center;
   background: var(--terminal-header-bg); /* a terminal's title bar (terminal.css) */
@@ -226,14 +185,6 @@
   width: calc(16px * var(--ui-art-2));
   height: calc(16px * var(--ui-art-2));
   image-rendering: pixelated;
-}
-/* Your given name, then the icon-only glory > titles row beneath it. */
-.id-fields {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: var(--space-1);
-  min-width: 0;
 }
 .id-value {
   font-size: 0.75rem;
@@ -254,11 +205,11 @@
   outline: 2px solid var(--id-faction);
   outline-offset: 2px;
 }
-/* Your own glory and held title icons on the ID card (desktop and phone, #549). */
+/* Your own glory, then your held titles' icons, after your name (desktop and phone, #549). */
 .id-badges {
+  flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-1);
 }
 .id-title-badge {
@@ -310,54 +261,51 @@
   font-weight: bold;
   margin-top: var(--space-1);
 }
-/* Half the top bar's size (1x sprite pixels), dark ink on the pale stock: action (AP, MP and the resources) in a column right of identity, health (HP and morale) in one row across the foot, under the columns above. */
+/* What you can do, the card's full height for its divider: your other resources in a row, its place kept while you have none, over the AP
+   and MP bars (half the top bar's size, 1x sprite pixels, dark ink on the pale stock). */
 .id-points {
-  grid-area: points;
+  flex: 1 0 auto;
   position: relative;
   align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 2px;
-}
-.id-vitals {
-  grid-area: vitals;
-  position: relative;
-  /* The card's own columns: HP lines up with the portrait, morale with AP and MP right of the upright divider. */
   display: grid;
-  grid-template-columns: subgrid;
+  grid-template-rows: var(--id-rows); /* filled in the markup's order */
+  justify-items: start;
   align-items: center;
-  /* Centred between the level divider and the card's foot: 2px under the divider plus this matches the 7px of stock under the bars. */
-  padding-top: 5px;
+  align-content: center;
+  row-gap: 2px;
 }
-/*
- * The dividers, drawn like the clock's (top-bar.css's .clock-divider): gold between two dark lines, 3px across. The
- * upright one runs from the band down to the level one, which crosses the card between its rims. Each sits in the
- * middle of its grid gap.
- */
-.id-points::before,
-.id-vitals::before {
+/* Who you are: your name, glory and titles across the top, then your portrait, HP over morale, and hunger over sanity. The stats fill the
+   cells in the markup's order. Never place them with :nth-child: an open popover adds focus guards beside its trigger, which count. */
+.id-self {
+  display: grid;
+  grid-template-columns: auto auto 1fr; /* the last takes what a long top row adds */
+  grid-template-rows: var(--id-rows);
+  align-items: center;
+  gap: 2px var(--space-2);
+}
+.id-head {
+  grid-area: 1 / 1 / auto / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.id-self > .id-open {
+  grid-area: 2 / 1 / span 2 / auto;
+}
+/* The divider, drawn like the clock's (top-bar.css's .clock-divider): gold between two dark lines, 3px across, from the card's top
+   to its foot in the middle of the gap before the column. */
+.id-points::before {
   content: "";
   position: absolute;
-  pointer-events: none;
-}
-.id-points::before {
   left: calc(-0.5 * var(--space-3) - 1.5px);
-  top: calc(-1 * var(--space-2));
-  bottom: calc(-0.5 * var(--space-2));
+  top: -10rem;
+  bottom: -10rem;
   width: 3px;
+  pointer-events: none;
   background:
     linear-gradient(var(--gold-mid), var(--gold-mid)) center / 1px 100% no-repeat,
     linear-gradient(var(--gold-edge), var(--gold-edge)) center / 3px 100% no-repeat;
-}
-.id-vitals::before {
-  left: calc(-1 * var(--space-2));
-  right: calc(-1 * var(--space-2));
-  top: calc(-0.5 * var(--space-2) - 1px); /* whole pixels: 3px across, half a pixel under the gap's middle */
-  height: 3px;
-  background:
-    linear-gradient(var(--gold-mid), var(--gold-mid)) center / 100% 1px no-repeat,
-    linear-gradient(var(--gold-edge), var(--gold-edge)) center / 100% 3px no-repeat;
 }
 .id-card .pip-bar {
   --s: calc(1px * var(--ui-art-1)); /* 1px per sprite px at 100% UI scale */
@@ -373,14 +321,6 @@
   width: auto;
   zoom: 1;
 }
-.id-card .pip-label {
-  min-width: 2.5ch; /* AP and MP's bars start together */
-  margin-right: 0;
-  justify-content: start;
-  color: var(--muted);
-  font-size: 0.65rem;
-  line-height: 1;
-}
 /* The value after the bar; two digits wide so the bars don't shift as it changes. */
 .id-card .pip-bar .sub {
   min-width: 2ch;
@@ -393,25 +333,13 @@
 .pip-icon {
   image-rendering: pixelated;
 }
-/* Your other resources in a row under MP, left to right, as the phone card's chips (top-bar.css's .stat-chip and .resource-cell); the row itself has no card. */
-.id-points > .resource-stack {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: start;
+/* The full card's other resources (ResourceLine): as wide as the card's spare space, never making the card wider. */
+.id-resources {
+  justify-self: stretch;
+  contain: inline-size;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  color: var(--text);
-  font-size: 0.75rem;
-  text-shadow: none;
-}
-/* The row itself opens nothing (CompactResourceChips): each chip opens its own card, and the "…" opens them all. */
-.id-points > .resource-stack {
-  cursor: default;
+  gap: 0.375rem;
 }
 /* The action queue, in the room view's top-right corner. Only the cards take clicks. */
 .room-top-right {
@@ -425,20 +353,102 @@
   max-width: calc(100% - 1rem);
   pointer-events: none;
 }
-/* Phones: your ID card (PlayerSummary) in the room view's top-left corner, as the desktop's, with the action queue under it. */
-.room-top-left {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  z-index: 2; /* under the inventory popup (3), which may cover it */
+.room-top-right > * {
+  pointer-events: auto;
+}
+/*
+ * The bottom panel (GameView), under the room view and as wide, one card in the amber outline (card.css): the band over your ID card,
+ * then the minimap in a column of its own, as tall as both. The card's fill is the outline's gold line and each part has a
+ * dark edge, so the gaps between the parts, three lines wide, are lines like the outline's own (dark, gold, dark). A line is as thick as
+ * the overlays' (TabOutline): the panel is a line in from the sides, which leaves the outer dark line, and two up over the room view,
+ * so an open overlay's outline and this one share their gold lines.
+ */
+.bottom-panel {
+  --line: calc(1px * var(--ui-art-1));
+  position: relative;
+  z-index: 1; /* over the room view's foot */
+  flex: none;
+  margin: calc(-2 * var(--line)) var(--line) var(--line);
+  box-sizing: border-box;
+  container-type: inline-size;
+  display: flex;
+  align-items: stretch;
+  gap: calc(3 * var(--line));
+  padding: calc(2 * var(--line));
+}
+.bottom-panel-main {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  max-width: calc(100% - 1rem);
-  pointer-events: none;
+  gap: calc(3 * var(--line));
 }
-.room-top-right > *,
-.room-top-left > * {
-  pointer-events: auto;
+.bottom-panel-main > *,
+.bottom-panel > .minimap-corner {
+  box-shadow: 0 0 0 var(--line) var(--gold-edge);
+}
+/* The card fills the column; with no card (an observer, the dead) the band does. */
+.bottom-panel-main > :is(.self-hud-top, .nameplate, .room-band:only-child) {
+  flex: 1 0 auto;
+}
+/* Not while the full map is open (GameView): the band and card take its place. */
+.bottom-panel > .minimap-corner[hidden] {
+  display: none;
+}
+/*
+ * Desktop: the minimap is as wide as its height makes it, less where the full card needs the space, but never under a pixel a cell:
+ * past that it goes on a line of its own, which it fills. It takes the spare space before the card does.
+ */
+@media (min-width: 1024px) {
+  .bottom-panel {
+    flex-wrap: wrap;
+  }
+  .bottom-panel > .minimap-corner {
+    flex: 9999 0 calc(var(--cols) * var(--least-cell) + 2 * var(--margin));
+    max-width: var(--full-width);
+  }
+  .bottom-panel > .minimap-corner[data-under] {
+    max-width: none;
+  }
+}
+/* Phones: the minimap and the ship's counters are as wide as they need, and the band and card have the rest. */
+@media (max-width: 1023px) {
+  .bottom-panel-main {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: calc(98px * var(--ui-art-1) + 6px); /* the minimap's least, so the panel keeps its height while that is hidden */
+  }
+  .bottom-panel > .minimap-corner {
+    flex: none;
+  }
+  .bottom-panel > .minimap-corner > .minimap {
+    flex: none;
+    width: var(--full-width);
+  }
+}
+/* Neither band nor card: the minimap has the panel to itself. */
+.bottom-panel-main:empty {
+  display: none;
+}
+.bottom-panel > .bottom-panel-main:empty + .minimap-corner {
+  flex: 1;
+  max-width: none;
+}
+.bottom-panel > .bottom-panel-main:empty + .minimap-corner > .minimap {
+  flex: 1;
+}
+/* Tight for the full card and the map, or a phone's whole width while the full map is open. */
+@container (max-width: 32rem) {
+  .id-card {
+    gap: var(--space-2);
+    padding-inline: var(--space-1);
+  }
+  .id-card .id-self {
+    column-gap: var(--space-1);
+  }
+  .id-points::before {
+    left: calc(-0.5 * var(--space-2) - 1.5px);
+  }
+  .id-card .stat-chip {
+    padding-inline: 4px;
+  }
 }

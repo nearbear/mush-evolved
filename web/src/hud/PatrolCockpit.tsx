@@ -165,7 +165,7 @@ export function SpaceScene({ view, layout, className, label, craft, charges, sho
   };
 
   const [sky] = useState(spaceSky);
-  // The scene starts under your ID card, as the room overlays' panels do; only the sky goes behind it.
+  // The scene and its bar stand between the corner buttons and your ID card, as the room overlays' panels do; only the sky goes behind those.
   const ref = useRef<HTMLElement>(null);
   const band = useBand(true, ref);
   // The pack: how many of each kind are not the target, in `HUNTER_TYPES` order.
@@ -177,7 +177,7 @@ export function SpaceScene({ view, layout, className, label, craft, charges, sho
       className={`iso-room space-cockpit ${className}`}
       aria-label={label}
       onKeyDown={onSceneKeyDown}
-      style={{ ...(sky && { "--sky": `url(${sky.sky})`, "--stars": `url(${sky.stars})` }), ...(band && { "--card-clear": `${band.top}px` }) } as CSSProperties}
+      style={{ ...(sky && { "--sky": `url(${sky.sky})`, "--stars": `url(${sky.stars})` }), ...(band && { "--card-clear": `${band.top}px`, "--foot-clear": `${band.bottom}px` }) } as CSSProperties}
     >
       <div className="space-sky" aria-hidden="true" />
       <div className="space-sky space-stars" aria-hidden="true" />

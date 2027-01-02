@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SHIP_RESOURCE_ICONS, TITLE_ICONS } from "../../src/art/assets.ts";
-import { ShipResources, TopBarShip } from "../../src/hud/ShipResources.tsx";
+import { TopBarShip } from "../../src/hud/ShipResources.tsx";
 import { TitlesChip, TitleSuccession } from "../../src/hud/TitleChip.tsx";
 
 vi.mock("react-i18next", async () => {
@@ -58,14 +58,12 @@ describe("TitleSuccession", () => {
   });
 });
 
-describe("titles in the top bar and the ship card", () => {
-  const ship = { oxygen: 24, fuel: 24, hull: 100, plasmaShield: 0, max: { oxygen: 32, fuel: 24, hull: 100, plasmaShield: 20 } };
+describe("titles in the top bar", () => {
   const titles = [
     { id: "commander" as const, holder: "jinsu" as const, line: ["jinsu" as const, "chao" as const] },
     { id: "neron_admin" as const, holder: "janice" as const, line: ["janice" as const] },
     { id: "comms_officer" as const, holder: "paola" as const, line: ["paola" as const] },
   ];
-  const alerts = { fires: 0, broken: 0, doors: 0, reports: [], gravity: null, lowOxygen: false, lowHull: false, famine: false };
 
   it("renders a single commander-icon button on desktop", () => {
     const out = renderToStaticMarkup(
@@ -74,16 +72,6 @@ describe("titles in the top bar and the ship card", () => {
     expect(out.match(/class="ship-titles-button"/g)).toHaveLength(1);
     expect(out).toContain(TITLE_ICONS.commander);
     expect(out).not.toContain("jinsu");
-  });
-
-  it("renders one chip per title in the ship card", () => {
-    const out = renderToStaticMarkup(
-      <ShipResources ship={ship} hunters={{ count: 0, targeting: 0 }} titles={titles} orbit={null} expedition={null} lost={[]} alerts={alerts} />,
-    );
-    expect(out.match(/class="ship-title"/g)).toHaveLength(3);
-    expect(out).toContain("jinsu");
-    expect(out).toContain("janice");
-    expect(out).toContain("paola");
   });
 });
 

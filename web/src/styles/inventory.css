@@ -1,6 +1,6 @@
-/* Inventory overlay: the sack button in the room view's lower-right corner and the item zones it opens. */
+/* Inventory overlay: the sack button in the room view's upper-right corner and the item zones it opens. */
 
-/* The room view's overlays (RoomOverlay: the inventory, notes and the phone's ship card) each cover the room view; only
+/* The room view's overlays (RoomOverlay: the inventory, notes, trackers and map) each cover the room view; only
    the panel and the buttons take clicks, the scene stays usable. The open one draws over the others' buttons (the zoom
    buttons included). */
 .room-overlay {
@@ -15,19 +15,28 @@
 .room-overlay > * {
   pointer-events: auto;
 }
-/* Across the room view, between your ID card and the bottom row of buttons (useBand sets top and bottom inline; these
-   are the fallback until it has measured). */
+/* The whole room view, edge to edge, its top corners cut like the other panels' (card.css). */
 .room-overlay-panel {
   position: absolute;
-  top: 0.5rem;
-  bottom: calc(0.5rem + var(--foot-row, 0px));
-  left: 0.5rem;
-  right: 0.5rem;
+  top: 0;
+  bottom: var(--foot-row, 0px);
+  left: 0;
+  right: 0;
   box-sizing: border-box;
   min-height: 0;
   /* The panel art is see-through; over the scene it needs a solid backing to stay readable. */
   background-color: var(--panel-fill);
   overflow: hidden;
+}
+main.game .panel.room-overlay-panel:not(.inventory-popup) {
+  padding: var(--space-1) 0 0; /* none at the sides: the card's gold outline runs on into the bottom panel's */
+}
+/* The tabs and the × clear of the cut corners, as in the iTrackie. */
+.room-overlay-panel .notes-top-row {
+  padding-inline: max(var(--cut-tl, 0px), var(--space-2));
+}
+.room-overlay-panel .notes-tabs-row {
+  padding-left: 0;
 }
 /* Focus moves to the panel when it opens (a non-modal dialog); the panel itself needs no ring. */
 .room-overlay-panel:focus {
@@ -36,11 +45,17 @@
 .inventory-overlay {
   --outline: color-mix(in srgb, var(--muted) 60%, transparent);
 }
-/* The sack, in the lower-right corner. */
+/* Lost or in the Icarus, the corner buttons stay along the bottom, beside the scene's own bar. :where keeps
+   this under the phone rules below, which stack them. */
+.room-view:has(> :where(.lost-panel, .icarus-cabin)) :is(.inventory-controls, .trackers-controls, .notes-controls) {
+  top: auto;
+  bottom: calc(0.5rem + var(--foot-row, 0px));
+}
+/* The sack, in the upper-right corner. */
 .inventory-controls {
   position: absolute;
   right: 0.5rem;
-  bottom: calc(0.5rem + var(--foot-row, 0px));
+  top: 0.5rem;
   display: flex;
 }
 /* Over the zoom buttons, which it covers (useBand). */
@@ -55,6 +70,12 @@
 }
 .inventory-popup h2 {
   margin: 0 0 var(--space-2);
+}
+/* An open panel covers the corner and zoom buttons and the phone's alerts. Hidden, not gone: the cockpit's scene keeps clear
+   of them (useBand), and would move. */
+.room-view:has(> .room-overlay[data-open]) > .room-overlay > :is(.inventory-controls, .trackers-controls, .notes-controls),
+.room-view:has(> .room-overlay[data-open]) > :is(.room-alerts, .zoom-controls) {
+  visibility: hidden;
 }
 /* The corner buttons are regular icon buttons (.icon-regular, styles/buttons.css, which sizes the icon); this holds their
    badges. */
@@ -88,80 +109,32 @@
   }
 }
 /* Zoom in, zoom out (and recenter while panned; ZoomControls, #727): one vertical strip of small icon buttons
-   (.icon-strip-vertical, styles/buttons.css), flush with the corner's right edge, over whatever stands in the corner
+   (.icon-strip-vertical, styles/buttons.css), flush with the corner's right edge, under whatever stands in the corner
    (the sack, or the trackers or notes button when dead). On the overlays' layer, before them in the DOM, so an open panel covers it. */
 .zoom-controls {
   position: absolute;
   z-index: 3;
   right: 0.5rem;
-  bottom: calc(0.5rem + var(--corner-button) + var(--space-2) + var(--foot-row, 0px));
+  top: calc(0.5rem + var(--corner-button) + var(--space-2));
 }
 /* Nothing in the corner (no sack, trackers or notes): the strip takes it. */
 .room-view:not(:has(> .inventory-overlay, > .trackers-overlay, > .notes-overlay)) .zoom-controls {
-  bottom: calc(0.5rem + var(--foot-row, 0px));
+  top: 0.5rem;
 }
-/* Phones: the ship button in the lower-right corner, just left of the sack. Its card (a RoomOverlay panel)
-   flows from the top: the counters, the titles, then the alerts, a divider between each. */
-.ship-controls {
+/* Phones: the alerts, at the left of the corner buttons' row (up to three of them) and as tall; more than fit wrap. */
+.room-alerts {
   position: absolute;
-  right: calc(0.5rem + var(--corner-button) + 0.5rem);
-  bottom: calc(0.5rem + var(--foot-row, 0px));
+  z-index: 2; /* under the overlays' panels (3) */
+  top: 0.5rem;
+  left: 0.5rem;
+  max-width: calc(100% - 1rem - 3 * (var(--corner-button) + 0.5rem));
 }
-.ship-popup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-/* The rows sit on the card itself, not in cards of their own. */
-.ship-popup .ship-resources {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 0;
-}
-/* The alerts (ShipResources `AlertRow`), under a divider. */
-.ship-popup .alert-row {
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--panel-rim);
-}
-/* The alarm is on (hunters, fires, no link to Sol; `alarmOn`): the ship button glows red, pulsing like a selection. */
-.inventory-toggle[data-alarm] img {
-  --sel: var(--danger);
-  filter: drop-shadow(0 0 1px var(--sel)) drop-shadow(0 0 1px var(--sel)) drop-shadow(0 0 2px var(--sel));
-  animation: sel-pulse 0.6s ease-in-out infinite alternate;
-}
-@media (prefers-reduced-motion: reduce) {
-  .inventory-toggle[data-alarm] img {
-    animation: none;
-  }
-}
-.ship-popup .ship-resources {
+.room-alerts > .alert-bar {
+  box-sizing: border-box;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
-/* Under the counters, a row of the titles side by side. The ::after is a zero-height full-width item that breaks the
-   line before the titles, and draws the divider over them when there are any. */
-.ship-popup .ship-resources::after {
-  content: "";
-  flex-basis: 100%;
-  height: 0;
-  /* Cancels one of the two row gaps around it. */
-  margin-bottom: calc(-1 * var(--space-2));
-  order: 1;
-}
-.ship-popup .ship-resources:has(.ship-title)::after {
-  margin-bottom: 0;
-  border-top: 1px solid var(--panel-rim);
-}
-.ship-popup .ship-title {
-  order: 2;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  gap: 2px var(--space-2);
+  min-height: var(--corner-button);
+  padding-inline: var(--space-2);
 }
 /* How many items are on the floor here: an info badge like the tab badges (tabs.css). */
 .inventory-badge {
@@ -246,19 +219,13 @@
   }
 }
 
-/* The orbit line gets its own row under the counters, like the titles. */
-.ship-popup .ship-orbit {
-  flex-basis: 100%;
-  padding: 0;
-  border: 0;
-}
 
-/* The trackers button (#673, TrackersOverlay, a RoomOverlay): just left of the sack (on phones, left of the ship button),
+/* The trackers button (#673, TrackersOverlay, a RoomOverlay): just left of the sack,
    and a panel in the shared band. */
 .trackers-controls {
   position: absolute;
   right: calc(0.5rem + var(--corner-button) + 0.5rem);
-  bottom: calc(0.5rem + var(--foot-row, 0px));
+  top: 0.5rem;
 }
 /* Dead, there is no sack: the corner is the trackers button's. */
 .room-view:not(:has(> .inventory-overlay)) .trackers-controls {
@@ -269,7 +236,7 @@
 .notes-controls {
   position: absolute;
   right: calc(0.5rem + 2 * (var(--corner-button) + 0.5rem));
-  bottom: calc(0.5rem + var(--foot-row, 0px));
+  top: 0.5rem;
 }
 .room-view:not(:has(> .inventory-overlay)) .notes-controls {
   right: calc(0.5rem + var(--corner-button) + 0.5rem);
@@ -526,45 +493,20 @@ button.notes-title-button {
 }
 
 @media (max-width: 1023px) {
-  /* Phones: the trackers button left of the ship button, which sits left of the sack. */
-  .trackers-controls {
-    right: calc(0.5rem + 2 * (var(--corner-button) + 0.5rem));
-  }
-  /* Where the ship button stands on the sack instead (the patrol cockpit, the turret, the Icarus), the trackers button stands on the
-     ship button, so the corner stays one button wide and the panel keeps the width. */
-  .room-view:has(> .space-cockpit) .trackers-controls,
+  /* Lost or in the Icarus, the buttons stand on each other, so the corner stays one button wide and the scene's bar keeps the width. */
+  .room-view:has(> .lost-panel) .trackers-controls,
   .room-view:has(> .icarus-cabin) .trackers-controls {
     right: 0.5rem;
-    bottom: calc(0.5rem + 2 * (var(--corner-button) + 0.5rem) + var(--foot-row, 0px));
+    bottom: calc(0.5rem + var(--corner-button) + 0.5rem + var(--foot-row, 0px));
   }
-  /* Dead, the sack's corner is free (the rule above the media query), so the ship button keeps its place. */
-  .room-view:not(:has(> .inventory-overlay)) .trackers-controls {
-    right: 0.5rem;
-  }
-  /* The notes button: left of the trackers button, so four in a row (sack, ship, trackers, notes). */
-  .notes-controls {
-    right: calc(0.5rem + 3 * (var(--corner-button) + 0.5rem));
-  }
-  /* Stacked on the trackers button where that stands on the ship button. */
-  .room-view:has(> .space-cockpit) .notes-controls,
+  .room-view:has(> .lost-panel) .notes-controls,
   .room-view:has(> .icarus-cabin) .notes-controls {
     right: 0.5rem;
-    bottom: calc(0.5rem + 3 * (var(--corner-button) + 0.5rem) + var(--foot-row, 0px));
-  }
-  /* Dead: trackers in the corner, the ship button left of it, the notes button left of that. */
-  .room-view:not(:has(> .inventory-overlay)) .notes-controls {
-    right: calc(0.5rem + 2 * (var(--corner-button) + 0.5rem));
-  }
-  /* No trackers: the notes button takes their place in each of the above. */
-  .room-view:not(:has(> .trackers-overlay)) .notes-controls {
-    right: calc(0.5rem + 2 * (var(--corner-button) + 0.5rem));
-  }
-  .room-view:has(> .space-cockpit):not(:has(> .trackers-overlay)) .notes-controls,
-  .room-view:has(> .icarus-cabin):not(:has(> .trackers-overlay)) .notes-controls {
-    right: 0.5rem;
     bottom: calc(0.5rem + 2 * (var(--corner-button) + 0.5rem) + var(--foot-row, 0px));
   }
-  .room-view:not(:has(> .inventory-overlay)):not(:has(> .trackers-overlay)) .notes-controls {
-    right: 0.5rem;
+  /* No trackers: the notes button takes their place. */
+  .room-view:has(> .lost-panel):not(:has(> .trackers-overlay)) .notes-controls,
+  .room-view:has(> .icarus-cabin):not(:has(> .trackers-overlay)) .notes-controls {
+    bottom: calc(0.5rem + var(--corner-button) + 0.5rem + var(--foot-row, 0px));
   }
 }

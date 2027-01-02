@@ -59,8 +59,7 @@
 }
 .world {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  flex-direction: column; /* the room view, and the bottom panel flush under it */
   min-width: 0;
 }
 .left-column {

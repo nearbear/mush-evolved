@@ -145,10 +145,6 @@
   .top-bar-actions {
     display: contents;
   }
-  /* The location plate (room name and minimap) keeps clear of the ship button and the sack in the lower-right corner (--corner-button each). */
-  .room-corner {
-    max-width: calc(100% - 1rem - 2 * (var(--corner-button) + 0.5rem));
-  }
 
   .three-panel {
     flex: 1;
@@ -167,6 +163,8 @@
   .three-panel[data-panel="room"] > .world,
   .three-panel[data-panel="itrackie"] > .itrackie {
     display: flex;
+  }
+  .three-panel > :is(.left-column, .itrackie) {
     gap: var(--space-2) !important;
   }
   /* The room and the iTrackie fill the panel and scroll inside themselves. */
@@ -210,10 +208,6 @@
     overflow-x: clip;
   }
 
-  .minimap-plan {
-    --cell: var(--minimap-cell-phone);
-  }
-
   /* As tall as the top bar's strip (top-bar.css): a 2.5rem row with 4px above and below, the rim counted in the top. */
   .bottom-nav {
     flex: none;
@@ -254,11 +248,6 @@
   .nameplate .id-portrait {
     width: 1.625rem;
     height: 1.625rem;
-  }
-  .nameplate .who {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-3);
   }
   /* The inspect panel doesn't scroll, so the portrait shrinks to fit the short panel (top bar, nav and the header row). */
   .inspect-target .inspect-art {

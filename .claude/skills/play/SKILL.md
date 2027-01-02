@@ -62,7 +62,7 @@ Phone (every phone step also fails if the page scrolls sideways):
 | `m04-chat-focused.png` | Global chat sent with the input still focused; the nav must be hidden |
 | `m05-inventory.png` | Inventory overlay over the room after a take (or drop) |
 | `m05c-resources.png` | The nameplate's "…" open, showing your other resources past the first two |
-| `m05b-ship.png` | Ship card (resources and titles) open from the ship button, room view's lower left |
+| `m05b-ship.png` | The titles open from the top bar, over the room with its alerts and the ship's resources |
 | `m06-door-go.png` | After double tapping a door |
 | `m07-wide-room.png` | A room wider than the phone: scrolls sideways at 1x with you in view (walks up to 6 doors to find one; skipped if none) |
 | `m08-landscape.png` | The phone rotated (740x360 by default); the top bar must be one row |

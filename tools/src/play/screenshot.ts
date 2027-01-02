@@ -359,7 +359,7 @@ async function mobileSteps(page: Page, step: Step): Promise<void> {
 
   await step("m05c-resources", async () => {
     await page.keyboard.press("Escape");
-    // The phone's resource grid shows "…" (Other resources) only when some chips don't fit; otherwise open the first chip's card.
+    // The phone's resource line shows "…" (Other resources) only when some chips don't fit; otherwise open the first chip's card.
     const more = page.getByRole("button", { name: /^Other resources/ });
     if (await more.count()) {
       await more.tap();
@@ -373,16 +373,16 @@ async function mobileSteps(page: Page, step: Step): Promise<void> {
   await step("m05b-ship", async () => {
     await page.keyboard.press("Escape");
     await nav("Room");
-    const toggle = page.getByRole("button", { name: /^Inventory/ });
-    if ((await toggle.getAttribute("aria-expanded")) === "true") await toggle.tap();
-    await page.getByRole("button", { name: /^Ship(,|$)/ }).tap();
-    await page.locator(".ship-popup .ship-title").first().waitFor();
+    // The alerts over the room, the ship's resources beside the minimap, and the titles in the top bar.
+    await page.locator(".room-alerts").waitFor();
+    await page.locator(".minimap-corner .ship-counters").waitFor();
+    await page.locator(".ship-titles-button").tap();
+    await page.locator(".titles-grid").waitFor();
   });
 
   await step("m06-door-go", async () => {
     await nav("Room");
-    const ship = page.getByRole("button", { name: /^Ship(,|$)/ });
-    if ((await ship.getAttribute("aria-expanded")) === "true") await ship.tap();
+    await page.keyboard.press("Escape"); // the titles
     await needReachableDoor(page);
     await walkThroughDoor(page);
   });

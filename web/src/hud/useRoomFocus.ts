@@ -7,16 +7,16 @@
 // - Escape backs out through `layers`, first match wins: close the open overlay, otherwise deselect, otherwise recenter
 //   a panned camera, otherwise nothing. The phone's back button has its own steps (backButton.ts).
 
+import { flushSync } from "react-dom";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-export type RoomFocus = "none" | "inventory" | "notes" | "trackers" | "ship" | "map";
+export type RoomFocus = "none" | "inventory" | "notes" | "trackers" | "map";
 
 /** The toggle each overlay returns keyboard focus to when Escape closes it. */
 const TOGGLES: Partial<Record<RoomFocus, string>> = {
   inventory: ".inventory-overlay .inventory-toggle",
   notes: ".notes-overlay .inventory-toggle",
   trackers: ".trackers-overlay .inventory-toggle",
-  ship: ".ship-overlay .inventory-toggle",
   map: ".minimap",
 };
 
@@ -46,12 +46,13 @@ export function useRoomFocus(selection: BackOutLayer, ...under: BackOutLayer[]):
   const holdEscape = useRef(false);
   const openChange = useMemo(() => {
     const change = (which: Exclude<RoomFocus, "none">) => (open: boolean) => setFocus((f) => (open ? which : f === which ? "none" : f));
-    return { inventory: change("inventory"), notes: change("notes"), trackers: change("trackers"), ship: change("ship"), map: change("map") };
+    return { inventory: change("inventory"), notes: change("notes"), trackers: change("trackers"), map: change("map") };
   }, []);
 
   const closeFocused = useCallback(() => {
     const toggle = TOGGLES[focus];
-    setFocus("none");
+    // At once: the corner buttons are hidden, and can't take focus, until the panel has closed.
+    flushSync(() => setFocus("none"));
     if (toggle) document.querySelector<HTMLElement>(toggle)?.focus({ preventScroll: true });
   }, [focus]);
   const layers: BackOutLayer[] = [{ active: focus !== "none", back: closeFocused }, selection, ...under];

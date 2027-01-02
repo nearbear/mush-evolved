@@ -394,11 +394,7 @@
     }
   },
   "idCard": {
-    "defaultShip": "Daedalus",
-    "band": {
-      "human": "{{ship}} · Human",
-      "mush": "{{ship}} · Mush"
-    }
+    "defaultShip": "Daedalus"
   },
   "glory": {
     "label": "Glory",

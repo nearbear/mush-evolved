@@ -1,18 +1,15 @@
-// Your other resources (the hunger countdown first, then sanity, spores, free IT points, ...) as icons and counts, and a popover with them all:
-// on desktop a row of the first three and "…" at the ID card's foot (SelfHud); on phones a dark column the ID card's full height, two rows
-// deep, with as many columns as fit beside AP/MP and HP/morale, the last cell a "…" when some don't (PlayerSummary). Each chip that
-// shows opens its own card (name, description, and for spores how many the Mush can still extract today and how they are gained and spent, like StatInfo's AP card).
+// Your resources besides AP, MP, HP and morale, as icons and counts. The hunger countdown goes beside HP and sanity beside morale on
+// both ID cards (HungerChip, SanityChip). The rest (spores, free IT points, ...) are a row of as many as fit (ResourceLine), over AP and
+// MP on the full card and after your name, glory and titles on the small one; a "…" opens them all when some don't show. Each chip opens its own card (name, description, and for spores how many the Mush can still
+// extract today and how they are gained and spent, like StatInfo's AP card).
 
 import { Popover } from "@base-ui/react/popover";
-import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { DEFAULT_CONFIG, RESOURCE_IDS, resourceAvailable, type PlayerView } from "@mush2/shared";
 import { AP_SLOT_ICON, HUNGER_ICON, RESOURCE_ICONS, SANITY_ICON, SPORE_ICON } from "../art/assets.ts";
 import { RichText } from "../emotes/Emote.tsx";
 import { SatietyHelp, cyclesUntilHungry, useSatietyLines } from "./SatietyInfo.tsx";
-
-/** How many resources show before the "…" (what fits in a row across the desktop ID card). */
-const COMPACT_COUNT = 3;
 
 /** `help`: rules help under the description (base numbers, as StatInfo's). */
 type Chip = { key: string; icon: string; name: string; description?: string; help?: ReactNode; count: number };
@@ -48,34 +45,82 @@ function SporeHelp({ leftToday, perDay }: { leftToday: number | undefined; perDa
   );
 }
 
-/** The hunger countdown (cycles until Hungry) leads the list, then sanity: neither has a place of its own on either layout. */
-function useChips(view: PlayerView): Chip[] {
+/** The hunger countdown: cycles until Hungry. */
+function useHungerChip(view: PlayerView): Chip {
   const { t } = useTranslation();
-  const { spores, sporesLeftToday, sporesPerDay, resources, skills, bookSkill, role, sanity } = view.you;
   const satietyLines = useSatietyLines(view);
-  // Only resources this player could use: held, or granted by one of their skills (spores: Mush only).
-  return [
-    { key: "hunger", icon: HUNGER_ICON, name: t(($) => $.stat.hunger), description: satietyLines.join(" "), help: <SatietyHelp view={view} />, count: cyclesUntilHungry(view) },
-    { key: "sanity", icon: SANITY_ICON, name: t(($) => $.stat.sanity), description: t(($) => $.stat.sanityInfo), count: sanity },
-    ...(spores > 0 || role === "mush" ? [{ key: "spores", icon: SPORE_ICON, name: t(($) => $.resources.spores), description: t(($) => $.resources.sporesInfo.what), help: <SporeHelp leftToday={sporesLeftToday} perDay={sporesPerDay} />, count: spores }] : []),
-    ...RESOURCE_IDS.filter((id) => resourceAvailable(id, resources[id], skills, bookSkill)).map((id) => ({
-      key: id,
-      icon: RESOURCE_ICONS[id],
-      name: t(($) => $.resources[id].name),
-      description: t(($) => $.resources[id].desc),
-      count: view.you.resources[id],
-    })),
-  ];
+  return {
+    key: "hunger",
+    icon: HUNGER_ICON,
+    name: t(($) => $.stat.hunger),
+    description: satietyLines.join(" "),
+    help: <SatietyHelp view={view} />,
+    count: cyclesUntilHungry(view),
+  };
 }
 
-/** The trigger (`className`, holding `children`) opens a popover with every resource, each with its own card. */
-function AllResources({ chips, shown, hover, align, className, children }: { chips: Chip[]; shown: Chip[]; hover: boolean; align: "center" | "end"; className?: string; children: ReactNode }) {
+function useSanityChip(view: PlayerView): Chip {
+  const { t } = useTranslation();
+  return { key: "sanity", icon: SANITY_ICON, name: t(($) => $.stat.sanity), description: t(($) => $.stat.sanityInfo), count: view.you.sanity };
+}
+
+function useSporeChip(view: PlayerView): Chip {
+  const { t } = useTranslation();
+  const { spores, sporesLeftToday, sporesPerDay } = view.you;
+  return {
+    key: "spores",
+    icon: SPORE_ICON,
+    name: t(($) => $.resources.spores),
+    description: t(($) => $.resources.sporesInfo.what),
+    help: <SporeHelp leftToday={sporesLeftToday} perDay={sporesPerDay} />,
+    count: spores,
+  };
+}
+
+/** Every resource but hunger and sanity that this player could use: held, or granted by one of their skills (spores: Mush only). */
+function useExtraChips(view: PlayerView): Chip[] {
+  const { t } = useTranslation();
+  const { spores, resources, skills, bookSkill, role } = view.you;
+  const sporeChip = useSporeChip(view);
+  const available = RESOURCE_IDS.filter((id) => resourceAvailable(id, resources[id], skills, bookSkill));
+  const resourceChips = available.map((id) => ({
+    key: id,
+    icon: RESOURCE_ICONS[id],
+    name: t(($) => $.resources[id].name),
+    description: t(($) => $.resources[id].desc),
+    count: resources[id],
+  }));
+  const hasSpores = spores > 0 || role === "mush";
+  return hasSpores ? [sporeChip, ...resourceChips] : resourceChips;
+}
+
+/** "2 Spores, 1 IT point": the chips as one line, for a group's accessible name. */
+function useAmountsList(chips: Chip[]): string {
   const { t, i18n } = useTranslation();
-  const list = new Intl.ListFormat(i18n.language, { type: "unit" }).format(shown.map((c) => t(($) => $.resources.amount, { name: c.name, count: c.count })));
+  const amounts = chips.map((c) => t(($) => $.resources.amount, { name: c.name, count: c.count }));
+  return new Intl.ListFormat(i18n.language, { type: "unit" }).format(amounts);
+}
+
+/** The hunger countdown, after HP. */
+export function HungerChip({ view }: { view: PlayerView }) {
+  const { key: _, ...chip } = useHungerChip(view);
+  return <ResourceChip {...chip} className="stat-chip resource-cell" />;
+}
+
+/** Sanity, after morale. */
+export function SanityChip({ view }: { view: PlayerView }) {
+  const { key: _, ...chip } = useSanityChip(view);
+  return <ResourceChip {...chip} className="stat-chip resource-cell" />;
+}
+
+/** The trigger (`className`, holding `children`) opens a popover with every one of `chips`, each with its own card. */
+function AllResources({ chips, shown, className, children }: { chips: Chip[]; shown: Chip[]; className?: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const list = useAmountsList(shown);
   return (
     <Popover.Root>
       <Popover.Trigger
-        openOnHover={hover}
+        openOnHover
         delay={200}
         nativeButton={false}
         render={<span role="button" tabIndex={0} />}
@@ -85,7 +130,7 @@ function AllResources({ chips, shown, hover, align, className, children }: { chi
         {children}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner sideOffset={6} align={align}>
+        <Popover.Positioner sideOffset={6}>
           <Popover.Popup className="tooltip resource-rest" aria-label={t(($) => $.resources.other)}>
             {chips.map(({ key, ...chip }) => (
               <ResourceChip key={key} {...chip} />
@@ -97,80 +142,68 @@ function AllResources({ chips, shown, hover, align, className, children }: { chi
   );
 }
 
-/**
- * Desktop: the first three resources in a row, as the phone's chips, each opening its own card. When there are more, a "…"
- * follows that opens them all (on hover too; it still opens on tap), as the phone grid's last cell does when some are cut.
- */
-export function CompactResourceChips({ view }: { view: PlayerView }) {
-  const { t, i18n } = useTranslation();
-  const chips = useChips(view);
-  const shown = chips.slice(0, COMPACT_COUNT);
-  const list = new Intl.ListFormat(i18n.language, { type: "unit" }).format(shown.map((c) => t(($) => $.resources.amount, { name: c.name, count: c.count })));
-  return (
-    <span className="resource-stack" role="group" aria-label={t(($) => $.resources.otherSummary, { list })}>
-      {shown.map(({ key, ...chip }) => (
-        <ResourceChip key={key} {...chip} className="stat-chip resource-cell" />
-      ))}
-      {chips.length > COMPACT_COUNT && (
-        <AllResources chips={chips} shown={shown} hover align="center" className="stat-chip resource-cell">
-          …
-        </AllResources>
-      )}
-    </span>
-  );
+/** Widths are fractions of a pixel, so a chip this little past the edge still fits. */
+const FIT_SLACK_PX = 0.5;
+
+/** How many of the chips in `list` fit in it, leaving space for the "…" (`more`, drawn after it) unless they all do. */
+function useChipsThatFit(list: RefObject<HTMLElement | null>, more: RefObject<HTMLElement | null>, count: number): number {
+  const [fitting, setFitting] = useState(count);
+  const measure = () => {
+    const box = list.current;
+    if (!box || box.getClientRects().length === 0) return; // hidden: another phone tab
+    const { left, right } = box.getBoundingClientRect();
+    const ends = [...box.querySelectorAll(".resource-cell")].map((chip) => chip.getBoundingClientRect().right);
+    const lastEnd = ends.at(-1) ?? left;
+    // Without the "…", the list would reach as far as the "…" does now.
+    const fullRight = more.current?.getBoundingClientRect().right ?? right;
+    const allFit = lastEnd <= fullRight + FIT_SLACK_PX;
+    const fit = allFit ? ends.length : ends.filter((end) => end <= right + FIT_SLACK_PX).length;
+    // Before the "…" is drawn, a cut list is at least one short.
+    setFitting(allFit ? fit : Math.min(fit, ends.length - 1));
+  };
+  const latest = useRef(measure);
+  // After every render: the chips and the name, glory and titles before them change.
+  useLayoutEffect(() => {
+    latest.current = measure;
+    measure();
+  });
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const resized = new ResizeObserver(() => latest.current());
+    resized.observe(box);
+    return () => resized.disconnect();
+  }, [list]);
+  return Math.min(fitting, count);
 }
 
-/**
- * Phones: every resource as a chip in a grid two rows deep that fills its columns top to bottom and is cut off where the
- * ID card's width runs out. Every chip stays laid out (the ones past the edge invisible), so measuring never moves
- * anything; when some don't fit, the last one that does shows "…" in its place, which opens them all. Every other chip that shows opens its own card.
- */
-export function ResourceGrid({ view, gridRef }: { view: PlayerView; gridRef: RefObject<HTMLDivElement | null> }) {
-  const chips = useChips(view);
-  // How many chips fit whole; all of them until measured.
-  const [fit, setFit] = useState(chips.length);
-  const signature = chips.map((c) => `${c.key}:${c.count}`).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: signature stands in for the chips: a chip coming or going, or a count changing width, moves the cells without resizing the grid.
-  useLayoutEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const measure = () => {
-      const width = grid.clientWidth;
-      if (width === 0) return; // hidden
-      const cells = [...grid.querySelectorAll<HTMLElement>(".resource-cell")];
-      const whole = cells.filter((c) => c.offsetLeft + c.offsetWidth <= width + 0.5).length;
-      setFit(Math.max(1, whole));
-    };
-    const resized = new ResizeObserver(measure);
-    resized.observe(grid);
-    measure();
-    return () => resized.disconnect();
-  }, [signature, gridRef]);
-  const cut = fit < chips.length;
-  // The "…" takes the last whole cell, so one fewer resource shows.
-  const visible = cut ? fit - 1 : chips.length;
+/** Your other resources in a row. Those that don't fit are hidden, and a "…" after the rest opens them all. `chipClass` adds to each one's look. */
+export function ResourceLine({ view, chipClass = "" }: { view: PlayerView; chipClass?: string }) {
+  const chips = useExtraChips(view);
+  return chips.length === 0 ? null : <FittedResources chips={chips} chipClass={chipClass} />;
+}
+
+function FittedResources({ chips, chipClass }: { chips: Chip[]; chipClass: string }) {
+  const { t } = useTranslation();
+  const listRef = useRef<HTMLSpanElement>(null);
+  const moreRef = useRef<HTMLSpanElement>(null);
+  const fitting = useChipsThatFit(listRef, moreRef, chips.length);
+  const shown = chips.slice(0, fitting);
+  const list = useAmountsList(shown);
   return (
     <>
-      {chips.map((chip, i) => {
-        const isMore = cut && i === visible;
-        const content = (
-          <>
-            <img src={chip.icon} alt="" />
-            {chip.count}
-          </>
-        );
-        return isMore ? (
-          <AllResources key={chip.key} chips={chips} shown={chips.slice(0, visible)} hover={false} align="end" className="stat-chip resource-cell more">
-            {content}
+      <span ref={listRef} className="resource-line" role="group" aria-label={t(($) => $.resources.otherSummary, { list })}>
+        {chips.map(({ key, ...chip }, i) => (
+          <ResourceChip key={key} {...chip} className={`${chipClass} resource-cell${i < fitting ? "" : " unfit"}`} />
+        ))}
+      </span>
+      {fitting < chips.length && (
+        <span ref={moreRef} className="resource-more">
+          <AllResources chips={chips} shown={shown} className={`${chipClass} resource-cell`}>
+            …
           </AllResources>
-        ) : i > visible ? (
-          <span key={chip.key} className="stat-chip resource-cell" data-cut>
-            {content}
-          </span>
-        ) : (
-          <ResourceChip key={chip.key} icon={chip.icon} name={chip.name} description={chip.description} help={chip.help} count={chip.count} className="stat-chip resource-cell" />
-        );
-      })}
+        </span>
+      )}
     </>
   );
 }

@@ -16,57 +16,45 @@
   min-height: 0;
   overflow: hidden;
 }
-/*
- * The room view's bottom-left corner (GameView): the location plate, one card in the iTrackie's gold outline (card.css on
- * the game screen) holding your room's name, which never moves, with the minimap directly under it. With the map the
- * card is as wide as the map; without it the card shrinks to the name,
- * still left-aligned.
- */
-.room-corner {
-  position: absolute;
-  bottom: calc(0.5rem + var(--foot-row, 0px));
-  left: 0.5rem;
-  z-index: 2; /* under the inventory and notes popups (3), which cover it */
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-  max-width: calc(100% - 1rem);
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  --card-fill: #09092d; /* starfield.ts's SKY */
-  background: #09092d;
-  border: 1px solid var(--gold-edge);
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px var(--gold-mid), inset 0 0 0 2px var(--gold-edge), 0 1px 4px var(--panel-shadow);
-  color: #fff;
-}
-/* The name alone: no space under it for a map. */
-.room-corner:not(:has(> .minimap)) {
-  padding-bottom: var(--space-1);
-}
-/* The name row; taps go through it to the room. Name left-aligned; context icons on the right. */
+/* The name of the room on screen, at the right of the band over the bottom panel (RoomBand), then icons for what is going on in it. */
 .room-title {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  pointer-events: none;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+/* The ship's name before the room's, which it gives way to. */
+.ship-name {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: bold;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ship-name.before-room::after {
+  content: " ·";
 }
 .room-title h2 {
-  flex: 1;
   min-width: 0;
   margin: 0;
-  letter-spacing: normal;
+  overflow: hidden;
+  color: inherit;
   font-size: 0.75rem;
-  text-align: left;
-  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .room-icons {
   display: flex;
+  flex: none;
   order: 1; /* after the name, though first in the markup */
   gap: 2px;
-  margin-left: auto;
-  pointer-events: auto;
 }
 .room-icons:empty {
   display: none;
@@ -75,10 +63,6 @@
   width: 0.75rem;
   height: 0.75rem;
   image-rendering: pixelated;
-}
-/* Over the map, the name takes the map's width and wraps a long name rather than widening the card. */
-.room-corner:has(> .minimap) > .room-title {
-  contain: inline-size;
 }
 /* Fills the panel and takes the clicks; .iso-world inside it is moved by the camera (IsoRoom). */
 .iso-viewport {

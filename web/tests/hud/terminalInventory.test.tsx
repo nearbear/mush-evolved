@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The inventory opened from a terminal (TerminalDialog): it opens where and as big as the room view's own would
+// The inventory opened from a terminal (TerminalDialog): it opens over the room view, under the corner buttons
 // (measureBand), falls back to over the terminal's body when the room view isn't on screen, and a press elsewhere on
 // the terminal shuts it while the terminal stays open. jsdom has no layout, so the room view's boxes are stubbed.
 
@@ -46,19 +46,16 @@ function place(el: Element, left: number, top: number, right: number, bottom: nu
   el.getClientRects = () => [rect] as unknown as DOMRectList;
 }
 
-/** A room view with your ID card in its top-left and the sack in its bottom-right, as GameView lays it out. */
+/** A room view with the sack in its upper-right corner, as GameView lays it out. */
 function addRoomView() {
   const room = document.createElement("div");
   room.className = "room-view";
-  const card = document.createElement("div");
-  card.className = "self-hud-top";
   const sack = document.createElement("button");
   sack.className = "inventory-toggle";
-  room.append(card, sack);
+  room.append(sack);
   document.body.append(room);
   place(room, 300, 50, 900, 750);
-  place(card, 300, 50, 500, 150);
-  place(sack, 850, 700, 890, 736);
+  place(sack, 850, 60, 890, 96);
 }
 
 function renderTerminal() {
@@ -93,15 +90,15 @@ afterEach(() => {
 });
 
 describe("inventory opened from a terminal", () => {
-  it("opens where and as big as the room view's inventory would", () => {
+  it("opens over the room view, under its corner buttons", () => {
     addRoomView();
     const { openInventory, inventory } = renderTerminal();
     openInventory();
     const panel = inventory();
     expect(panel?.classList.contains("terminal-inventory")).toBe(true);
-    // Under the ID card (bottom 150) and above the sack (top 700), each 8px clear; the room view's sides plus 0.5rem.
-    expect(panel?.style.top).toBe("158px");
-    expect(panel?.style.bottom).toBe(`${VIEWPORT.height - 700 + 8}px`);
+    // Under the sack (bottom 96) and over the room view's foot, each 8px clear; the room view's sides plus 0.5rem.
+    expect(panel?.style.top).toBe("104px");
+    expect(panel?.style.bottom).toBe(`${VIEWPORT.height - 750 + 8}px`);
     expect(panel?.style.left).toBe("calc(300px + 0.5rem)");
     expect(panel?.style.right).toBe("calc(300px + 0.5rem)");
     // Not squeezed into the terminal's body.

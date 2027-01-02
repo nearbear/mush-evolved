@@ -4,15 +4,13 @@
 
 import { ITrackie } from "../hud/ITrackie.tsx";
 import { SelfHud } from "../hud/SelfHud.tsx";
-import { useMobile } from "../useMobile.ts";
 import { GameFrame, SkeletonRoom } from "./GameFrame.tsx";
 import { CHANNELS } from "./GameSections.tsx";
-import { KitShipOverlay, SampleInspect, SampleTopBar } from "./HudSections.tsx";
+import { SampleInspect, SampleTopBar } from "./HudSections.tsx";
 import { noop, Section } from "./KitSection.tsx";
 import { chatView, humanView } from "./samples.ts";
 
 export function GameScreenSection() {
-  const mobile = useMobile();
   return (
     <Section
       id="game-screen"
@@ -20,7 +18,7 @@ export function GameScreenSection() {
       about={
         <>
           The whole screen as <code>GameView.tsx</code> lays it out: <code>TopBar</code>, then <code>InspectPanel</code> |
-          the room view (<code>SelfHud</code>, or <code>ShipOverlay</code> on phones, and the room plaque over the scene) | <code>ITrackie</code>. Surfaces come from{" "}
+          the room view (<code>SelfHud</code> and the room plaque over the scene) | <code>ITrackie</code>. Surfaces come from{" "}
           <code>styles/tokens.css</code> (<code>--chrome-0</code> scene, <code>--chrome-1</code> panels,{" "}
           <code>--chrome-2</code> cards on the scene, <code>--chrome-line</code> edges) and <code>styles/card.css</code>.
           Below 1024px it is the phone layout: the bottom nav switches panels.
@@ -36,7 +34,7 @@ export function GameScreenSection() {
           room={
             <>
               <SkeletonRoom />
-              {mobile ? <KitShipOverlay view={humanView} /> : <SelfHud view={humanView} onInspect={noop} />}
+              <SelfHud view={humanView} onInspect={noop} />
               <div className="room-corner">
                 <div className="room-title">
                   <h2>Laboratory</h2>

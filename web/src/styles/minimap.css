@@ -1,5 +1,5 @@
 /*
- * Minimap: the deck plan in the room view's bottom-left corner and in its own panel. Your room is
+ * Minimap: the deck plan in the bottom panel and its own panel in the room view. Your room is
  * purple (#802); the rest is dark indigo. Intact doors use the button cyan (brighter
  * when adjacent to your room); broken doors and equipment are gold, urgent
  * equipment orange, and burning rooms deep red.
@@ -10,29 +10,45 @@
   /* Keeps the overlays' z-indexes (inventory, ship card) inside the room, so popovers portaled to the body draw over them. */
   isolation: isolate;
 }
-/* Placed by .room-corner (iso.css), under your room's name in the same card. Not the button art. */
-.room-corner > .minimap {
-  display: block;
+/* The minimap's column in the bottom panel (MinimapColumn, which sets --cols, --rows, --margin and, from the column's height, --cell). */
+.minimap-corner {
+  --least-cell: calc(1px * var(--ui-art-1)); /* 1px at 100% UI scale, snapped to whole device pixels */
+  --full-width: calc(var(--cols) * var(--cell, var(--least-cell)) + 2 * var(--margin));
+  box-sizing: border-box;
+  display: flex;
+  min-height: calc(var(--rows) * var(--least-cell) + 2 * var(--margin));
+  background: #09092d; /* starfield.ts's SKY */
+}
+/* Not the button art. */
+.minimap-corner > .minimap {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   width: auto;
-  max-width: 100%;
+  min-width: 0;
   height: auto;
   margin: 0;
   padding: 0;
   background: none;
+  container-type: size;
+  overflow: hidden;
   cursor: pointer;
 }
-.room-corner > .minimap:focus-visible {
+.minimap-corner > .minimap:focus-visible {
   outline: 2px solid var(--highlight);
+  outline-offset: -2px;
 }
+/* The whole plan, smaller where the column is squeezed. */
 .minimap-plan {
-  --cell: calc(1px * var(--ui-art-2)); /* 2px at 100% UI scale, snapped to whole device pixels */
-  display: block;
-  width: calc(var(--cols) * var(--cell));
-  max-width: 100%;
+  --drawn: min(var(--cell, var(--least-cell)), (100cqw - 2 * var(--margin)) / var(--cols));
+  width: calc(var(--cols) * var(--drawn));
+  height: calc(var(--rows) * var(--drawn));
 }
 .minimap-plan > svg {
   display: block;
   width: 100%;
+  height: 100%;
   pointer-events: none;
   shape-rendering: crispEdges;
 }

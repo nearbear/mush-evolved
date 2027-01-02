@@ -131,7 +131,7 @@ export const TerminalDialog = memo(function TerminalDialog({ terminal, view, onA
   }, [inventoryOpen]);
   const sackSpot = useRoomSackSpot(terminal !== null && !mobile && view.you.alive);
   const canInventory = view.you.alive && selected !== undefined && onSelect !== undefined;
-  // Where the room view's inventory would open, so this one opens the same size in the same place (owner, 2026-11-27);
+  // Over the room view, under its corner buttons, so the sack stays usable;
   // over the terminal's body only when the room view isn't on screen (a phone's other tabs).
   const inventorySpot = useRoomInventorySpot(terminal !== null && canInventory && inventoryOpen);
   // A press on the terminal outside the inventory (and its sack) shuts the inventory and leaves the terminal open.
@@ -249,7 +249,7 @@ function useRoomSackSpot(active: boolean): CSSProperties | undefined {
 }
 
 /**
- * Where the room view's inventory panel would be on screen (measureBand), as a fixed position, or undefined when the
+ * The room view's space under its corner buttons (measureBand), as a fixed position, or undefined when the
  * room view isn't shown. The page doesn't scroll under a modal, so it moves only when the window resizes.
  */
 function useRoomInventorySpot(active: boolean): CSSProperties | undefined {

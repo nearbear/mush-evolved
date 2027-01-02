@@ -1,11 +1,10 @@
 import { Popover } from "@base-ui/react/popover";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { DEFAULT_CONFIG, doorRooms, type CharacterId, type PlayerView } from "@mush2/shared";
+import { DEFAULT_CONFIG, doorRooms, type PlayerView } from "@mush2/shared";
 import { bustIcon, CRISIS_ICONS, GRAVITY_ICON, SHIP_RESOURCE_ICONS, SOL_LINK_ICONS } from "../art/assets.ts";
 import { useNames } from "../i18n/names.ts";
 import { alarmBreakdownReported } from "./alarmEquipment.ts";
-import { TitleChip } from "./TitleChip.tsx";
 import { ArtImg } from "../art/ArtImg.tsx";
 import { GameTip } from "./GameTip.tsx";
 
@@ -18,11 +17,9 @@ type CounterId = (typeof SHIP_COUNTERS)[number] | (typeof ALERT_COUNTERS)[number
 /** How many hunters there are, how many have a target, and how many hostiles are aboard (`view.hunters`, passed whole so it keeps its identity). */
 type Hunters = Pick<PlayerView["hunters"], "count" | "targeting" | "hostilesAboard">;
 
-/**
- * The ship card (ShipOverlay on phones; the desktop top bar has `TopBarShip`) with the ship's resource counters, how many hunters
- * are attacking, active fires, broken equipment alerts, crewmates lost on a planet, and the ship titles, all public.
- * Where the ship is (orbit, expedition) is in ShipStatus.tsx, right of the clock. Hunters, fires
- * and alerts can be left out, to show apart (`alertsApart`).
+/*
+ * The ship's resource counters, how many hunters are attacking, active fires, broken equipment alerts and crewmates lost on a planet, all public.
+ * Where the ship is (orbit, expedition) is in ShipStatus.tsx, right of the clock.
  * Fires count every fire aboard and alerts count every broken piece of equipment; each popover locates only the
  * reported ones (owner, 2026-11-14, #444). The Gravity Simulator has its own alert icon, like the Sol link, while gravity
  * is down (`alerts.gravity`, eMush's `no_gravity` and `gravity_reboot`; owner, 2026-11-22). Broken doors are a section of
@@ -31,40 +28,26 @@ type Hunters = Pick<PlayerView["hunters"], "count" | "targeting" | "hostilesAboa
  * (`hunters.hostilesAboard`, `in_game.png`; owner, 2026-12-06). Crew lost on a planet are alerts on the alert bar, one
  * each with its bust (owner, 2026-12-08).
  */
-export function ShipResources({
+
+/** Phones: the ship's four resources as a column beside the minimap and the full map. Current values only; each one's popover has its maximum. */
+export const ShipCounters = memo(function ShipCounters({
   ship,
   hunters,
-  titles,
-  dead,
-  preselection = false,
-  alertsApart = false,
   alerts,
 }: {
   ship: NonNullable<PlayerView["ship"]>;
   hunters: Hunters;
-  titles: PlayerView["titles"];
-  /** The dead aboard (`deadCharacters`), struck out of the lines of succession. */
-  dead?: ReadonlySet<CharacterId>;
-  preselection?: boolean;
-  /** Leave hunters, fires and alerts out: they are in the AlertRow. */
-  alertsApart?: boolean;
   alerts: PlayerView["alerts"];
 }) {
   const { t } = useTranslation();
-  const ids: readonly CounterId[] = (alertsApart ? SHIP_COUNTERS : [...SHIP_COUNTERS, ...ALERT_COUNTERS]).filter((id) => shown(id, alerts, hunters));
   return (
-    <ul className="ship-resources" aria-label={t(($) => $.shipResources.title)}>
-      {ids.map((id) => (
-        <Counter key={id} id={id} ship={ship} hunters={hunters} alerts={alerts} />
-      ))}
-      {titles.map((title) => (
-        <li key={title.id} className="ship-title">
-          <TitleChip entry={title} preselection={preselection} dead={dead} />
-        </li>
+    <ul className="ship-resources ship-counters" aria-label={t(($) => $.shipResources.title)}>
+      {SHIP_COUNTERS.map((id) => (
+        <Counter key={id} id={id} ship={ship} hunters={hunters} alerts={alerts} trim />
       ))}
     </ul>
   );
-}
+});
 
 /** Desktop top bar's middle: oxygen and fuel, the AlertBar, then hull and plasma shield. */
 export function TopBarShip(props: Parameters<typeof AlertBar>[0]) {
@@ -86,8 +69,8 @@ export function TopBarShip(props: Parameters<typeof AlertBar>[0]) {
 }
 
 /**
- * Desktop top bar: hunters, fires, alerts, and the Sol link icon (when down) in the original game's alarm bar, in
- * the middle of `TopBarShip`. It flashes red (the original's animated "on" art) while `alarmOn`. When the link to Sol is up, its
+ * Hunters, fires, alerts, and the Sol link icon (when down) in the original game's alarm bar: in the middle of `TopBarShip` on a
+ * desktop, over the room view's upper-left corner on phones (GameView). It flashes red (the original's animated "on" art) while `alarmOn`. When the link to Sol is up, its
  * icon is tucked away in the alerts popover.
  */
 export function AlertBar({
@@ -112,48 +95,6 @@ export function AlertBar({
     </ul>
   );
 }
-
-/**
- * Phones: the AlertBar's counters as a row at the bottom of the ship card (ShipOverlay), each with its own popover as on
- * desktop, without the alarm frame: the ship button glows red instead (`alarmOn`).
- */
-export function AlertRow({
-  ship,
-  hunters,
-  alerts,
-  solLinked,
-  lost = [],
-}: {
-  ship: NonNullable<PlayerView["ship"]>;
-  hunters: Hunters;
-  alerts: PlayerView["alerts"];
-  solLinked: boolean;
-  /** Crew lost on a planet (`view.lost`), one alert each. */
-  lost?: PlayerView["lost"];
-}) {
-  const { t } = useTranslation();
-  return (
-    <ul className="ship-resources alert-row" aria-label={t(($) => $.shipResources.alertBar)}>
-      <AlertItems ship={ship} hunters={hunters} alerts={alerts} solLinked={solLinked} lost={lost} />
-    </ul>
-  );
-}
-
-/**
- * Phones: the count on the ship button's badge. Every hunter, hostile aboard, fire, broken piece of equipment, broken door and crew member
- * lost on a planet, plus one each for the Gravity Simulator while it is off, the Sol link while it is down, low oxygen, low hull and
- * famine: one per alert the card lists. The rules' `shipAlertTotal` (Panic) counts the same, ship-wide.
- */
-export const alertTotal = (hunters: Hunters, alerts: PlayerView["alerts"], solLinked: boolean, lost: PlayerView["lost"] = []): number =>
-  hunters.count +
-  hunters.hostilesAboard +
-  alerts.fires +
-  alertCount(alerts) +
-  alerts.doors +
-  lost.length +
-  CRISES.filter((id) => alerts[id]).length +
-  (alerts.gravity !== null ? 1 : 0) +
-  (solLinked ? 0 : 1);
 
 /**
  * Whether the alarm is on: a hunter with a target, a hostile aboard (owner, 2026-12-06), a fire, no link to Sol, low oxygen, low hull,
@@ -265,12 +206,15 @@ function Counter({
   hunters,
   alerts,
   solUp = false,
+  trim = false,
 }: {
   id: CounterId;
   ship: NonNullable<PlayerView["ship"]>;
   hunters: Hunters;
   alerts: PlayerView["alerts"];
   solUp?: boolean;
+  /** Crop a resource's icon to its art too, for a column that lines up what is drawn. */
+  trim?: boolean;
 }) {
   const { t } = useTranslation();
   const name = t(($) => $.shipResources[id]);
@@ -304,7 +248,7 @@ function Counter({
           aria-label={`${name}: ${value}`}
         >
           {/* The alert bar's icons are cropped to their art, so the bar centers what is drawn, not the files' empty space. */}
-          {alert ? <ArtImg src={SHIP_RESOURCE_ICONS[id]} fit="trim" /> : <img src={SHIP_RESOURCE_ICONS[id]} alt="" />}
+          {alert || trim ? <ArtImg src={SHIP_RESOURCE_ICONS[id]} fit="trim" /> : <img src={SHIP_RESOURCE_ICONS[id]} alt="" />}
           <span className="ship-resource-value">
             {alert ? (
               value

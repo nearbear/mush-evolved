@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PlayerView } from "@mush2/shared";
 import { SHIP_RESOURCE_ICONS, SOL_LINK_ICONS } from "../../src/art/assets.ts";
-import { AlertBar, AlertRow, alarmOn, BreakdownAlerts, HunterTargets, SolLinkAlert } from "../../src/hud/ShipResources.tsx";
+import { AlertBar, alarmOn, BreakdownAlerts, HunterTargets, ShipCounters } from "../../src/hud/ShipResources.tsx";
 
 vi.mock("react-i18next", async () => {
   const { keyFromSelector } = await import("i18next");
@@ -55,25 +55,15 @@ describe("Sol link alert on desktop AlertBar", () => {
   });
 });
 
-describe("the phone ship card's AlertRow", () => {
-  it("shows each alert as a counter with its own popover trigger, comm.png while the link is down", () => {
-    const out = renderToStaticMarkup(<AlertRow ship={ship} hunters={{ count: 2, targeting: 1 }} alerts={quietAlerts} solLinked={false} />);
-    expect(out).toContain('class="ship-resources alert-row"');
-    expect(out).toContain('aria-label="shipResources.hunters: 2"');
-    expect(out).toContain('aria-label="shipResources.fires: 0"');
-    expect(out).toContain('aria-label="shipResources.alerts: 0"');
-    expect(out).toContain(SOL_LINK_ICONS.down);
-    expect(out).not.toContain("kit-alarm");
-  });
-
-  it("leaves the Sol icon out while the link is up, and broken doors out while none is broken", () => {
-    const out = renderToStaticMarkup(<AlertRow ship={ship} hunters={calm} alerts={quietAlerts} solLinked />);
-    expect(out).not.toContain(SOL_LINK_ICONS.down);
-    expect(out).not.toContain(SHIP_RESOURCE_ICONS.doors);
+describe("the phone's ship counters", () => {
+  it("shows the four resources and leaves the alerts to the alert bar", () => {
+    const out = renderToStaticMarkup(<ShipCounters ship={ship} hunters={{ count: 2, targeting: 1, hostilesAboard: 0 }} alerts={{ ...quietAlerts, fires: 1 }} />);
+    const labels = [...out.matchAll(/aria-label="shipResources\.(\w+): /g)].map((m) => m[1]);
+    expect(labels).toEqual(["oxygen", "fuel", "hull", "plasmaShield"]);
   });
 });
 
-describe("alarmOn (the ship button's red glow)", () => {
+describe("alarmOn (the alert bar's red flash)", () => {
   it("is on for a hunter with a target, fires or no link to Sol, and off for hunters with no target, broken equipment or doors alone", () => {
     expect(alarmOn(calm, quietAlerts, true)).toBe(false);
     expect(alarmOn(calm, { ...quietAlerts, broken: 2, doors: 1 }, true)).toBe(false);

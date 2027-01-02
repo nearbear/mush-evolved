@@ -94,6 +94,8 @@ export const TopBar = memo(function TopBar({
   const hasQueue = !observer && !watching && you.alive && !comatose && (you.current !== null || you.queue.length > 0);
   const crew = crewProps(view, observer, observer ? reveal === null : undefined);
   const dead = deadCharacters(view, observer);
+  const showTitles = !comatose && view.ship && view.titles.length > 0;
+  const titlesChip = showTitles ? <TitlesChip titles={view.titles} preselection={view.preselection} dead={dead} /> : null;
   // The day and cycle with the time left, then where the ship is (ShipStatus.tsx, part of the game state), in one amber
   // plate split by amber dividers. Phones abbreviate the day and cycle ("D2 · C3"), with the full words for screen readers.
   const dayCycle = { day: view.day, cycle: view.cycleOfDay };
@@ -176,12 +178,13 @@ export const TopBar = memo(function TopBar({
       )}
       <div className="top-bar-contents" inert={hasQueue} aria-hidden={hasQueue || undefined}>
         {/* Desktop zones (UI coherence step 5): time on the left, the alerts between the ship's resources in the middle, the titles, the crew bar and the actions on the right. Phones
-            have one strip: the clock on the left, the crew button and the menu on the right (top-bar.css); the alerts are at the
-            bottom of the ship card (ShipOverlay) and the AI-paused tag is on the ID card in the room view (GameView). */}
+            have one strip: the clock on the left, the titles, the crew button and the menu on the right (top-bar.css); the alerts are over
+            the room and the ship's resources beside the minimap (GameView). The AI-paused tag is desktop only for now (owner, 2027-01-01). */}
         {strip ? (
           <div className="summary-strip">
             {comatose ? <span /> : clock}
             <span className="summary-strip-end">
+              {titlesChip}
               {!comatose && view.ship && <CrewBar compact {...crew} />}
               <WatchSelect view={view} onWatch={onWatch} />
               {menu}
@@ -197,7 +200,7 @@ export const TopBar = memo(function TopBar({
         <div className="top-bar-actions">
           {!mobile && (
             <>
-              {!comatose && view.ship && view.titles.length > 0 && <TitlesChip titles={view.titles} preselection={view.preselection} dead={dead} />}
+              {titlesChip}
               {!comatose && view.ship && <CrewBar {...crew} />}
               {ended && onResults && (
                 <button type="button" onClick={onResults}>

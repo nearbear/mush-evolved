@@ -125,8 +125,4 @@
     --figure-zoom: var(--ui-art-1);
     --seat: 4.5rem;
   }
-  .room-view:has(> .icarus-cabin) .ship-controls {
-    right: 0.5rem;
-    bottom: calc(0.5rem + var(--corner-button) + 0.5rem + var(--foot-row, 0px));
-  }
 }

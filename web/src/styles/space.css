@@ -7,19 +7,16 @@
   overflow: hidden;
   background: #09092d; /* starfield.ts's SKY, before the sky tiles are ready */
 }
+/* The bar's gap to the room view's foot. */
+.iso-room.space-cockpit:not(.lost-panel) {
+  padding-bottom: var(--foot-clear, 0px);
+}
 .space-cockpit p {
   margin: 0;
 }
-/* The ship's rooms are out of reach in flight and nothing here zooms. */
-.room-view:has(> .space-cockpit) .room-corner,
+/* Nothing here zooms. */
 .room-view:has(> .space-cockpit) .zoom-controls {
   display: none;
-}
-/* Phones: the ship button stands on the sack (where the zoom buttons were) instead of beside it, so the bar keeps the
-   width. */
-.room-view:has(> .space-cockpit) .ship-controls {
-  right: 0.5rem;
-  bottom: calc(0.5rem + var(--corner-button) + 0.5rem + var(--foot-row, 0px));
 }
 .fx-sprite {
   display: block;
@@ -32,7 +29,7 @@
   position: relative;
   flex: 1;
   min-height: 15rem;
-  /* Under your ID card (PatrolCockpit's useBand measures it): nothing in the scene goes behind it, only the sky. */
+  /* Under the corner buttons (PatrolCockpit's useBand measures them): nothing in the scene goes behind them, only the sky. */
   margin-top: var(--card-clear, 0px);
   overflow: hidden;
   /* The aimed hunter in the top row, the turrets in the bottom one, so the two never overlap. Your ship and the pack
@@ -316,13 +313,12 @@ button.space-hunter:focus-visible {
 }
 
 /* The controls (TechnoBox): the charges at the top, Shoot flanked by the target-cycling arrows, then the ship's other actions side by side. On desktop
-   it is centred, clear of the AP and MP bars (bottom left) and the sack (bottom right). */
+   it is centred. */
 .space-bar {
   position: relative;
   align-self: center;
   box-sizing: border-box;
-  width: min(26rem, 100% - 13rem);
-  margin-bottom: var(--space-2);
+  width: min(26rem, 100% - 1rem);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -376,19 +372,6 @@ button.space-hunter:focus-visible {
   padding: 0 var(--space-2);
 }
 
-/* Phones (useMobile.ts's MOBILE_QUERY): no AP bars in the corner, so the bar takes the width, less the corner column:
-   the sack and the ship button on it (each var(--corner-button), 0.5rem apart). The aimed hunter shifts by the same half-column
-   so its centre stays over Shoot's. */
-@media (max-width: 1023px) {
-  .space-aim {
-    left: -24px;
-  }
-  .space-bar {
-    align-self: stretch;
-    width: auto;
-    margin: 0 3.5rem var(--space-2) var(--space-2);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .space-sky,
   .space-sway,
